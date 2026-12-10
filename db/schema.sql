@@ -1,0 +1,89 @@
+-- Esquema del dashboard. Se puede correr más de una vez: no borra datos.
+-- Aplicar con: npm run db:migrate
+
+create table if not exists projects (
+  id          serial primary key,
+  slug        text not null unique,
+  name        text not null,
+  description text not null default '',
+  status      text not null default 'activo' check (status in ('activo', 'pausado', 'terminado')),
+  color       text not null default '#173f5f',
+  -- Carpeta de Drive y nombre del archivo de contexto del proyecto (se busca por nombre: el id cambia con cada subida).
+  drive_folder_id   text,
+  context_file_name text,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists tasks (
+  id          serial primary key,
+  project_id  integer references projects(id) on delete set null,
+  title       text not null check (length(title) between 1 and 200),
+  notes       text not null default '',
+  status      text not null default 'pendiente' check (status in ('pendiente', 'en_curso', 'hecha')),
+  -- Id de persona de la variable TEAM (ej. 'agustin', 'pancho'). Null = sin asignar.
+  assignee    text,
+  priority    smallint not null default 2 check (priority between 1 and 3), -- 1 alta, 2 media, 3 baja
+  due_date    date,
+  created_by  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists tasks_project_idx on tasks (project_id);
+
+-- Respuestas del cotizador. Cada presupuesto que alguien ve llega como una fila.
+create table if not exists leads (
+  id            serial primary key,
+  created_at    timestamptz not null default now(),
+  business_name text not null default '',
+  trade         text not null default '',
+  lang          text not null default 'es',
+  package_name  text not null default '',
+  total_usd     numeric(10, 2),
+  needs_quote   boolean not null default false,
+  included      jsonb not null default '[]',
+  pending       jsonb not null default '[]',
+  answers       jsonb not null default '{}',
+  -- Datos de contacto, para cuando el cotizador los pida (hoy no los pide).
+  contact       jsonb,
+  -- Id anónimo del navegador: sirve para ver si la misma persona cotizó varias veces.
+  visitor_id    text,
+  fingerprint   text,
+  source_url    text,
+  status        text not null default 'nuevo'
+                check (status in ('nuevo', 'contactado', 'en_conversacion', 'ganado', 'perdido', 'descartado')),
+  assignee      text,
+  notes         text not null default '',
+  updated_at    timestamptz not null default now()
+);
+create index if not exists leads_created_idx on leads (created_at desc);
+-- Evita duplicados cuando el mismo navegador vuelve a abrir el mismo presupuesto.
+create unique index if not exists leads_visitor_fp_idx on leads (visitor_id, fingerprint);
+
+-- Preparado para la próxima versión: seguimiento de prospectos.
+create table if not exists prospects (
+  id           serial primary key,
+  project_id   integer references projects(id) on delete set null,
+  name         text not null,
+  category     text not null default '',
+  zone         text not null default '',
+  phone        text not null default '',
+  instagram    text not null default '',
+  channel      text not null default '' check (channel in ('', 'whatsapp', 'email', 'instagram', 'en_persona')),
+  angle        text not null default '',
+  status       text not null default 'por_contactar'
+               check (status in ('por_contactar', 'contactado', 'respondio', 'interesado', 'cliente', 'descartado')),
+  assignee     text,
+  next_followup date,
+  notes        text not null default '',
+  lead_id      integer references leads(id) on delete set null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+-- Preparado para la próxima versión: configuración editable (ej. precios del cotizador).
+create table if not exists settings (
+  key        text primary key,
+  value      jsonb not null,
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
