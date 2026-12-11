@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useResource } from "./api";
-import { authReady, useAuth } from "./auth";
+import { useAuth } from "./auth";
 import { CONTEXTS, DEMO } from "./config";
 import ContextPage from "./pages/Context";
 import Home from "./pages/Home";
@@ -15,7 +15,7 @@ export const useMe = () => useContext(MeContext)!;
 
 export default function App() {
   const { token } = useAuth();
-  if (!authReady() || !token) return <Login />;
+  if (!token) return <Login />;
   return <Shell />;
 }
 

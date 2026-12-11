@@ -1,3 +1,4 @@
+import DriveError from "../components/DriveError";
 import { Link } from "react-router-dom";
 import { useMe } from "../App";
 import { useResource } from "../api";
@@ -120,7 +121,7 @@ function ContextSummary({ ctx }: { ctx: (typeof CONTEXTS)[number] }) {
         <Link to={`/contexto/${ctx.key}`}>Leer completo</Link>
       </div>
       {state.loading && <p className="muted">Leyendo Drive…</p>}
-      {state.error && <p className="alert">{state.error}</p>}
+      <DriveError error={state.error} />
       {state.data === null && !state.loading && !state.error && <p className="alert">No encontré {ctx.name} en Drive.</p>}
       {state.data && (
         <>
@@ -163,7 +164,7 @@ function RecentDrive() {
         <a href={folderUrl(DRIVE.ideas)} target="_blank" rel="noreferrer">Abrir «ideas»</a>
       </div>
       {state.loading && <p className="muted">Leyendo Drive…</p>}
-      {state.error && <p className="alert">{state.error}</p>}
+      <DriveError error={state.error} />
       <ul className="list">
         {state.data?.map((f) => (
           <li key={f.id}>

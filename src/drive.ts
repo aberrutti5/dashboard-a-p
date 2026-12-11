@@ -13,15 +13,19 @@ export type DriveFile = {
   lastModifyingUser?: { displayName?: string };
 };
 
+/** Error cuando no se conectó Google: los componentes muestran el botón para conectar. */
+export const DRIVE_OFF = "drive-off";
+
 const FIELDS = "files(id,name,mimeType,modifiedTime,webViewLink,iconLink,lastModifyingUser(displayName))";
 
 /** Lectura de Drive con el token de la sesión (permiso de solo lectura). */
 export function useDrive() {
-  const { token, expire } = useAuth();
+  const { driveToken: token, expireDrive: expire } = useAuth();
 
   const get = useCallback(
     async (url: string, as: "json" | "text" = "json") => {
       if (DEMO) return demoDrive(url);
+      if (!token) throw new Error(DRIVE_OFF);
       const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
       if (r.status === 401) expire();
       if (!r.ok) throw new Error(r.status === 403 ? "Sin permiso para leer Drive con esta cuenta" : `Drive respondió ${r.status}`);
@@ -56,7 +60,7 @@ export function useDrive() {
   );
 
   // Mismo objeto mientras no cambie el token, para no recargar en cada render.
-  return useMemo(() => ({ list, text, findByName }), [list, text, findByName]);
+  return useMemo(() => ({ list, text, findByName, connected: Boolean(token) }), [list, text, findByName, token]);
 }
 
 /** Carga asíncrona simple con estado de carga y error. */

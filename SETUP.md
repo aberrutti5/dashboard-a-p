@@ -68,6 +68,15 @@ Con la constante vacía, el cotizador no manda nada. Cuando alguien llega al pre
 
 La URL del cotizador tiene que estar en `LEADS_ALLOWED_ORIGINS`: si no, el dashboard rechaza el envío.
 
+## Entrar sin Google (contraseña compartida)
+
+Mientras tanto se puede entrar eligiendo **Agustín** o **Pancho** y escribiendo una contraseña compartida.
+
+1. En Vercel → **Settings → Environment Variables**, agregar `DASHBOARD_PASSWORD` como **Secret**, con la contraseña que quieran (Production).
+2. **Deployments → ⋯ → Redeploy** en el último despliegue, para que la tome.
+
+La sesión dura 30 días en ese navegador. Google queda como opción, y hace falta solo para ver Drive (contextos y carpeta «ideas») dentro del dashboard.
+
 ## Qué hay en la base
 
 | Tabla | Para qué | En la interfaz |

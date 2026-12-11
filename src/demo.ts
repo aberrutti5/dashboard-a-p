@@ -33,7 +33,7 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
   const method = init.method ?? "GET";
   const b = (init.body ?? {}) as Record<string, unknown>;
   const [resource, qs] = path.split("?");
-  if (resource === "me") return { me: { id: "agustin", email: "demo@example.com" }, team: [{ id: "agustin" }, { id: "pancho" }] };
+  if (resource === "me") return { me: { id: "agustin" }, team: [{ id: "agustin" }, { id: "pancho" }] };
   if (resource === "projects") {
     return projects.map((p) => ({
       ...p,

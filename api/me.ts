@@ -5,6 +5,6 @@ import { route } from "./_lib/http.js";
 export default route({
   GET: async (req) => {
     const me = await requireMember(req);
-    return { me, team: team().map(({ id }) => ({ id })) };
+    return { me: { id: me.id }, team: team().map(({ id }) => ({ id })) };
   },
 });

@@ -1,3 +1,4 @@
+import DriveError from "../components/DriveError";
 import { useMemo } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { CONTEXTS, folderUrl } from "../config";
@@ -43,8 +44,8 @@ export default function ContextPage() {
         <p className="muted small">Solo lectura. Para editarlo, seguí las reglas de pull y push del CLAUDE.md.</p>
       </header>
       {state.loading && <p className="muted">Leyendo Drive…</p>}
-      {state.error && <p className="alert">{state.error}</p>}
-      {state.data === null && !state.loading && <p className="alert">No encontré {ctx.name} en Drive.</p>}
+      <DriveError error={state.error} />
+      {state.data === null && !state.loading && !state.error && <p className="alert">No encontré {ctx.name} en Drive.</p>}
       {state.data?.duplicates && <p className="alert">Hay más de un archivo con este nombre en la carpeta: se muestra el más reciente.</p>}
       {state.data && (
         <div className="doc-layout">

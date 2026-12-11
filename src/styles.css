@@ -205,3 +205,6 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 }
 .table-wrap { overflow-x: auto; border-radius: var(--radius); }
 .split.has-detail .opt { display: none; }
+.login-form { display: grid; gap: 12px; width: 100%; text-align: left; }
+.login-form .segmented { justify-self: center; }
+.drive-off { display: grid; gap: 8px; justify-items: start; }

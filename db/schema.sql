@@ -87,3 +87,11 @@ create table if not exists settings (
   updated_by text,
   updated_at timestamptz not null default now()
 );
+
+-- Sesiones del login con contraseña. Se guarda solo el hash del token.
+create table if not exists sessions (
+  token_hash text primary key,
+  member     text not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);

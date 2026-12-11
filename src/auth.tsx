@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEMO, GOOGLE_CLIENT_ID } from "./config";
 
-// Permisos: email para saber quién entra; Drive solo lectura para mostrar la carpeta y los contextos.
+// Permisos de Google: email para saber quién entra; Drive solo lectura para la carpeta y los contextos.
 const SCOPES = "openid email profile https://www.googleapis.com/auth/drive.readonly";
-const STORE = "dap-token";
+const SESSION_STORE = "dap-session"; // Sesión con contraseña: dura 30 días (localStorage).
+const GOOGLE_STORE = "dap-google"; // Token de Google: dura 1 hora (sessionStorage).
 
-type Token = { value: string; expires: number };
-
+type GoogleToken = { value: string; expires: number };
 type GoogleTokenClient = { requestAccessToken: (opts?: { prompt?: string }) => void };
 declare global {
   interface Window {
@@ -27,19 +27,26 @@ declare global {
 }
 
 type Auth = {
+  /** Token para la API: sesión con contraseña o, si se entró con Google, el token de Google. */
   token: string | null;
-  signIn: () => void;
+  /** Token de Google para leer Drive (null si no se conectó Google). */
+  driveToken: string | null;
+  googleAvailable: boolean;
+  signInPassword: (member: string, password: string) => Promise<void>;
+  signInGoogle: () => void;
   signOut: () => void;
-  /** Se llama cuando la API o Drive responden 401: borra el token para volver a pedirlo. */
+  /** La API respondió 401: hay que volver a entrar. */
   expire: () => void;
+  /** Drive respondió 401: el token de Google venció. */
+  expireDrive: () => void;
   error: string | null;
 };
 
 const AuthContext = createContext<Auth | null>(null);
 
-function loadToken(): Token | null {
+function loadGoogle(): GoogleToken | null {
   try {
-    const t = JSON.parse(sessionStorage.getItem(STORE) ?? "null") as Token | null;
+    const t = JSON.parse(sessionStorage.getItem(GOOGLE_STORE) ?? "null") as GoogleToken | null;
     return t && t.expires > Date.now() + 30_000 ? t : null;
   } catch {
     return null;
@@ -47,7 +54,8 @@ function loadToken(): Token | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<Token | null>(() => (DEMO ? { value: "demo", expires: Infinity } : loadToken()));
+  const [session, setSession] = useState<string | null>(() => (DEMO ? "demo" : localStorage.getItem(SESSION_STORE)));
+  const [google, setGoogle] = useState<GoogleToken | null>(() => (DEMO ? { value: "demo", expires: Infinity } : loadGoogle()));
   const [client, setClient] = useState<GoogleTokenClient | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,40 +72,76 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             callback: (r) => {
               if (!r.access_token) return setError("Google no devolvió acceso. Probá de nuevo.");
               const t = { value: r.access_token, expires: Date.now() + (r.expires_in ?? 3600) * 1000 };
-              sessionStorage.setItem(STORE, JSON.stringify(t));
+              sessionStorage.setItem(GOOGLE_STORE, JSON.stringify(t));
               setError(null);
-              setToken(t);
+              setGoogle(t);
             },
             error_callback: (e) => setError(e.type === "popup_closed" ? null : "No se pudo abrir el login de Google."),
           })
         );
-      } else if (++tries > 50) {
-        clearInterval(timer);
-        setError("No cargó el script de Google. Revisá la conexión o un bloqueador.");
-      }
+      } else if (++tries > 50) clearInterval(timer);
     }, 200);
     return () => clearInterval(timer);
   }, []);
 
-  // Avisa un poco antes de que venza la sesión de Google (dura 1 hora).
+  // El token de Google dura una hora: al vencer se descarta (la sesión con contraseña sigue).
   useEffect(() => {
-    if (!token || token.expires === Infinity) return;
-    const ms = token.expires - Date.now() - 30_000;
-    const timer = setTimeout(() => setToken(null), Math.max(ms, 0));
+    if (!google || google.expires === Infinity) return;
+    const timer = setTimeout(() => setGoogle(null), Math.max(google.expires - Date.now() - 30_000, 0));
     return () => clearTimeout(timer);
-  }, [token]);
+  }, [google]);
 
-  const signIn = useCallback(() => client?.requestAccessToken({ prompt: token ? "" : undefined }), [client, token]);
-  const expire = useCallback(() => {
-    sessionStorage.removeItem(STORE);
-    setToken(null);
+  const signInPassword = useCallback(async (member: string, password: string) => {
+    const r = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ member, password }),
+    });
+    const data = (await r.json().catch(() => ({}))) as { token?: string; error?: string };
+    if (!r.ok || !data.token) throw new Error(data.error ?? `Error ${r.status}`);
+    localStorage.setItem(SESSION_STORE, data.token);
+    setError(null);
+    setSession(data.token);
   }, []);
-  const signOut = useCallback(() => {
-    if (token && !DEMO) window.google?.accounts.oauth2.revoke(token.value);
-    expire();
-  }, [token, expire]);
 
-  const value = useMemo(() => ({ token: token?.value ?? null, signIn, signOut, expire, error }), [token, signIn, signOut, expire, error]);
+  const signInGoogle = useCallback(() => client?.requestAccessToken(), [client]);
+
+  const expireDrive = useCallback(() => {
+    sessionStorage.removeItem(GOOGLE_STORE);
+    setGoogle(null);
+  }, []);
+
+  const expire = useCallback(() => {
+    localStorage.removeItem(SESSION_STORE);
+    setSession(null);
+    if (!session) expireDrive(); // Se había entrado con Google: también venció.
+  }, [session, expireDrive]);
+
+  const signOut = useCallback(() => {
+    if (!DEMO) {
+      if (session) void fetch("/api/login", { method: "DELETE", headers: { Authorization: `Bearer ${session}` } });
+      if (google) window.google?.accounts.oauth2.revoke(google.value);
+    }
+    localStorage.removeItem(SESSION_STORE);
+    sessionStorage.removeItem(GOOGLE_STORE);
+    setSession(null);
+    setGoogle(null);
+  }, [session, google]);
+
+  const value = useMemo<Auth>(
+    () => ({
+      token: session ?? google?.value ?? null,
+      driveToken: google?.value ?? null,
+      googleAvailable: DEMO || Boolean(client),
+      signInPassword,
+      signInGoogle,
+      signOut,
+      expire,
+      expireDrive,
+      error,
+    }),
+    [session, google, client, signInPassword, signInGoogle, signOut, expire, expireDrive, error]
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -106,5 +150,3 @@ export function useAuth() {
   if (!ctx) throw new Error("useAuth fuera de AuthProvider");
   return ctx;
 }
-
-export const authReady = () => DEMO || Boolean(GOOGLE_CLIENT_ID);
