@@ -5,7 +5,7 @@ import { useResource } from "../api";
 import { DRIVE, FORM_URL, LINKS, folderUrl } from "../config";
 import { useContexts, type ProjectContext } from "../contexts";
 import { useAsync, useDrive, type DriveFile } from "../drive";
-import { latestDecisions, plain } from "../markdown";
+import { latestEntries, plain } from "../markdown";
 import { ago, shortDate } from "../format";
 import { personName, PRIORITY, type Lead, type Project, type Task } from "../types";
 
@@ -116,7 +116,7 @@ function ContextSummaries() {
 
 function ContextSummary({ ctx }: { ctx: ProjectContext }) {
   const drive = useDrive();
-  const state = useAsync(async () => ({ decisions: latestDecisions(await drive.text(ctx.fileId), 4) }), [ctx.fileId, drive]);
+  const state = useAsync(async () => ({ decisions: latestEntries(await drive.text(ctx.fileId), 4) }), [ctx.fileId, drive]);
 
   return (
     <section className="card">
@@ -137,13 +137,13 @@ function ContextSummary({ ctx }: { ctx: ProjectContext }) {
             <ul className="decisions">
               {state.data.decisions.map((d, i) => (
                 <li key={i}>
-                  <span className="muted small">{d.date}{d.who && ` · ${d.who}`}</span>
+                  <span className="muted small">{d.date}{d.who && ` · ${d.who}`}{d.section && ` · ${plain(d.section)}`}</span>
                   <p>{plain(d.decision)}</p>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="muted">Sin tabla de decisiones.</p>
+            <p className="muted">No encontré entradas con fecha.</p>
           )}
         </>
       )}

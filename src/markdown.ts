@@ -69,6 +69,54 @@ export function latestDecisions(md: string, count = 5) {
   return items.slice(-count).reverse();
 }
 
+export type Entry = { date: string; decision: string; who: string; section: string };
+
+const DATE = /\b(\d{2})\/(\d{2})\/(\d{4})\b/;
+const sortKey = (date: string) => date.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3$2$1");
+
+/**
+ * Lo más nuevo de todo el contexto: filas de tabla que empiezan con fecha y viñetas que llevan una fecha,
+ * en cualquier sección. De la más nueva a la más vieja; con la misma fecha, gana la que está más abajo.
+ */
+export function latestEntries(md: string, count = 4, today = new Date()): Entry[] {
+  const limit = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, "0")}${String(today.getDate()).padStart(2, "0")}`;
+  const found: (Entry & { i: number })[] = [];
+  let section = "";
+  let inCode = false;
+  md.split(/\r?\n/).forEach((line, i) => {
+    if (line.startsWith("```")) inCode = !inCode;
+    if (inCode) return;
+    const h = line.match(/^#{2,4}\s+(.*)$/);
+    if (h) {
+      section = h[1].replace(/\s*[—(].*$/, "").trim();
+      return;
+    }
+    const t = line.trim();
+    let entry: Entry | null = null;
+    if (t.startsWith("|")) {
+      const [date, decision, who] = t.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      if (date && decision && /^\d{2}\/\d{2}\/\d{4}$/.test(date)) entry = { date, decision, who: who ?? "", section };
+    } else if (/^[-*]\s+/.test(t)) {
+      const date = t.match(DATE)?.[0];
+      if (date) {
+        // «(11/12/2026, Francisco)» o «08/12/2026:» al principio.
+        const who = t.match(new RegExp(`${date},\\s*([A-ZÁÉÍÓÚÑ][\\wáéíóúñ]+)`))?.[1] ?? "";
+        const decision = t
+          .replace(/^[-*]\s+/, "")
+          .replace(new RegExp(`\\s*\\(${date}(,[^)]*)?\\)`), "")
+          .replace(new RegExp(`(\\*\\*)?${date}:?\\s*`), "$1");
+        entry = { date, decision, who, section };
+      }
+    }
+    // Las fechas futuras son plazos, no novedades.
+    if (entry && sortKey(entry.date) <= limit) found.push({ ...entry, i });
+  });
+  return found
+    .sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)) || b.i - a.i)
+    .slice(0, count)
+    .map(({ i: _i, ...e }) => e);
+}
+
 /** Texto plano sin marcas de markdown, para resúmenes cortos. */
 export function plain(md: string): string {
   return md

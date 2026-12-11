@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.1 — 11/12/2026
+
+- «Lo último de los contextos» ya no lee solo la tabla de decisiones: junta todas las entradas con fecha del archivo (filas de tablas y viñetas, en cualquier sección), muestra las más nuevas y dice de qué sección es cada una.
+
 ## 1.0.1 — 11/12/2026
 
 - Arreglo: el inicio decía «No hay ningún CONTEXTO-….md en «ideas»». Ahora los contextos se buscan recorriendo «ideas» y sus subcarpetas, y aparecen aunque se acaben de subir.
