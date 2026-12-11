@@ -29,12 +29,29 @@ let leads: Lead[] = [
   { id: 2, created_at: iso(26), business_name: "Kiosco Ana", trade: "Tienda", lang: "es", package_name: "Tienda online", total_usd: 950, needs_quote: true, included: ["Tienda con carrito"], pending: ["Más de 60 productos"], answers: { Negocio: "Kiosco Ana", Productos: "Más de 60" }, contact: null, visitor_id: "v2", source_url: "", status: "contactado", assignee: "pancho", notes: "Le escribimos por Instagram.", visits: 1 },
 ];
 
+const demoTokens: { id: number; name: string; hint: string; created_at: string; last_used_at: string | null }[] = [
+  { id: 1, name: "Claude Code", hint: "…a1b2", created_at: new Date(Date.now() - 86400000).toISOString(), last_used_at: new Date(Date.now() - 3600000).toISOString() },
+];
+
 export function demoApi(path: string, init: { method?: string; body?: unknown }): unknown {
   const method = init.method ?? "GET";
   const b = (init.body ?? {}) as Record<string, unknown>;
   const [resource, qs] = path.split("?");
   if (resource === "me") return { me: { id: "agustin", initialPassword: true }, team: [{ id: "agustin" }, { id: "pancho" }] };
   if (resource === "password") return { ok: true };
+  if (resource === "tokens") {
+    if (method === "POST") {
+      const t = { id: Date.now(), name: String(b.name || "IA"), hint: "…demo", created_at: new Date().toISOString(), last_used_at: null };
+      demoTokens.unshift(t);
+      return { ...t, token: "dap_demo-esta-clave-no-sirve-de-verdad" };
+    }
+    if (method === "DELETE") {
+      const id = Number(new URLSearchParams(qs).get("id"));
+      demoTokens.splice(demoTokens.findIndex((t) => t.id === id), 1);
+      return { ok: true };
+    }
+    return demoTokens;
+  }
   if (resource === "projects") {
     return projects.map((p) => ({
       ...p,

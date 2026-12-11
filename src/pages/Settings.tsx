@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMe } from "../App";
-import { useApi } from "../api";
+import { useApi, useResource } from "../api";
+import { ago } from "../format";
 import { personName } from "../types";
 
 export default function Settings() {
@@ -13,7 +14,97 @@ export default function Settings() {
         <p className="muted">Cuenta de {personName(me.id)}.</p>
       </header>
       <ChangePassword />
+      <ApiKeys />
     </div>
+  );
+}
+
+type ApiKey = { id: number; name: string; hint: string; created_at: string; last_used_at: string | null };
+
+const GUIDE_URL = "https://github.com/aberrutti5/dashboard-a-p/blob/main/IA.md";
+
+/** Claves para que la IA de cada uno (Claude Code, Codex…) maneje las tareas a su nombre. */
+function ApiKeys() {
+  const { me } = useMe();
+  const api = useApi();
+  const keys = useResource<ApiKey[]>("tokens");
+  const [name, setName] = useState(me.id === "pancho" ? "Codex" : "Claude Code");
+  const [created, setCreated] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      const k = await api<ApiKey & { token: string }>("tokens", { method: "POST", body: { name } });
+      setCreated(k.token);
+      setCopied(false);
+      void keys.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function revoke(k: ApiKey) {
+    if (!confirm(`¿Revocar la clave «${k.name}»? La IA que la use deja de tener acceso.`)) return;
+    try {
+      await api(`tokens?id=${k.id}`, { method: "DELETE" });
+      void keys.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  const command = created ? `[Environment]::SetEnvironmentVariable("DASHBOARD_TOKEN", "${created}", "User")` : "";
+
+  return (
+    <section className="card settings-card">
+      <h2>Claves para tu IA</h2>
+      <p className="muted small">
+        Con una clave, tu IA (Claude Code, Codex…) puede ver, crear, editar, asignar y borrar tareas. Lo que haga queda a tu nombre.
+        Instrucciones para la IA: <a href={GUIDE_URL} target="_blank" rel="noreferrer">IA.md</a>.
+      </p>
+
+      {created && (
+        <div className="new-key">
+          <p><strong>Copiala ahora: no se vuelve a mostrar.</strong> Guardala en tu PC con este comando de PowerShell y reiniciá la terminal:</p>
+          <pre>{command}</pre>
+          <button
+            className="btn"
+            onClick={() => {
+              void navigator.clipboard.writeText(command);
+              setCopied(true);
+            }}
+          >
+            {copied ? "Copiado" : "Copiar comando"}
+          </button>
+          <button className="link" onClick={() => setCreated(null)}>Ya la guardé</button>
+        </div>
+      )}
+
+      <form className="key-form" onSubmit={create}>
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Nombre (ej. Claude Code)" aria-label="Nombre de la clave" />
+        <button className="btn primary">Crear clave</button>
+      </form>
+      {error && <p className="alert">{error}</p>}
+
+      {keys.data?.length ? (
+        <ul className="list">
+          {keys.data.map((k) => (
+            <li key={k.id}>
+              <span className="grow">
+                {k.name} <span className="muted small">{k.hint}</span>
+              </span>
+              <span className="muted small">{k.last_used_at ? `usada ${ago(k.last_used_at)}` : "sin usar"}</span>
+              <button className="link" onClick={() => revoke(k)}>Revocar</button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !keys.loading && <p className="muted small">Todavía no creaste ninguna clave.</p>
+      )}
+    </section>
   );
 }
 

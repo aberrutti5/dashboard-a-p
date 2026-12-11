@@ -79,10 +79,15 @@ export const bearer = (req: VercelRequest) => req.headers.authorization?.match(/
 
 const cache = new Map<string, { member: Member; until: number }>();
 
-/** Comprueba la sesión (Authorization: Bearer s_…) y devuelve quién es. */
+/**
+ * Comprueba quién llama (Authorization: Bearer …):
+ * - "s_…": sesión del navegador (login con contraseña).
+ * - "dap_…": clave de API personal (la IA de cada uno). Se verifica siempre, para que revocar sea inmediato.
+ */
 export async function requireMember(req: VercelRequest): Promise<Member> {
   const token = bearer(req);
   if (!token) throw new HttpError(401, "Falta iniciar sesión");
+  if (token.startsWith(API_PREFIX)) return apiTokenMember(token);
 
   const hit = cache.get(token);
   if (hit && hit.until > Date.now()) return hit.member;
@@ -90,6 +95,31 @@ export async function requireMember(req: VercelRequest): Promise<Member> {
   if (!token.startsWith(SESSION_PREFIX)) throw new HttpError(401, "La sesión venció. Volvé a entrar.");
   const member = await sessionMember(token);
   cache.set(token, { member, until: Date.now() + 60_000 });
+  return member;
+}
+
+// ---------- Claves de API personales (para la IA de cada uno) ----------
+
+const API_PREFIX = "dap_";
+
+/** Crea una clave para la persona. Devuelve la clave completa: se muestra una sola vez. */
+export async function createApiToken(memberId: string, name: string) {
+  const token = API_PREFIX + randomBytes(24).toString("base64url");
+  const [row] = await query<{ id: number; name: string; hint: string; created_at: string; last_used_at: string | null }>(
+    `insert into api_tokens (member, name, token_hash, hint) values ($1, $2, $3, $4)
+     returning id, name, hint, created_at, last_used_at`,
+    [memberId, name, hash(token), `…${token.slice(-4)}`]
+  );
+  return { ...row, token };
+}
+
+async function apiTokenMember(token: string): Promise<Member> {
+  const [row] = await query<{ member: string }>(
+    `update api_tokens set last_used_at = now() where token_hash = $1 returning member`,
+    [hash(token)]
+  );
+  const member = row && team().find((m) => m.id === row.member);
+  if (!member) throw new HttpError(401, "Clave de API no válida o revocada");
   return member;
 }
 

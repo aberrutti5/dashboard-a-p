@@ -102,3 +102,14 @@ create table if not exists member_passwords (
   hash       text not null,
   updated_at timestamptz not null default now()
 );
+
+-- Claves de API personales (para que la IA de cada uno maneje tareas). Se guarda solo el hash.
+create table if not exists api_tokens (
+  id           serial primary key,
+  member       text not null,
+  name         text not null,
+  token_hash   text not null unique,
+  hint         text not null,
+  created_at   timestamptz not null default now(),
+  last_used_at timestamptz
+);

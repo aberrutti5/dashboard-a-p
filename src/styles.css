@@ -214,3 +214,9 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .settings-card .btn { justify-self: start; }
 .ok-msg { color: var(--ok); margin: 0; }
 .nav-hint { padding: 6px 12px; font-size: .85rem; color: var(--muted); }
+.new-key { display: grid; gap: 8px; justify-items: start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.new-key p { margin: 0; }
+.new-key pre { margin: 0; max-width: 100%; overflow-x: auto; white-space: pre-wrap; word-break: break-all; font-size: .8rem; padding: 8px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.key-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.key-form input { flex: 1; min-width: 160px; }
+.settings-card { max-width: 620px; }

@@ -1,0 +1,82 @@
+# Tareas del dashboard: instrucciones para la IA
+
+Estas instrucciones son para Claude Code, Codex o cualquier IA que maneje las tareas de Agustín y Pancho en https://dashboard-a-p.vercel.app.
+
+## Acceso
+
+- La clave está en la variable de entorno `DASHBOARD_TOKEN` (empieza con `dap_`). **Nunca la escribas en archivos, commits ni mensajes.** Si no está, pedile al usuario que cree una en **Ajustes → Claves para tu IA**.
+- Cada pedido lleva el header `Authorization: Bearer $DASHBOARD_TOKEN`.
+- Lo que hagas queda a nombre del dueño de la clave (`created_by`).
+- Base: `https://dashboard-a-p.vercel.app/api`
+
+## Datos
+
+Personas (`assignee`): `agustin`, `pancho` o `null` (sin asignar).
+
+| Campo | Valores |
+|---|---|
+| `title` | Texto, 1 a 200 caracteres (obligatorio al crear) |
+| `notes` | Texto libre, hasta 4000 caracteres |
+| `status` | `pendiente`, `en_curso`, `hecha` |
+| `assignee` | `agustin`, `pancho` o `null` |
+| `priority` | `1` alta, `2` media (por defecto), `3` baja |
+| `due_date` | `AAAA-MM-DD` o `null` |
+| `project_id` | Id de `GET /api/projects`, o `null` |
+
+## Endpoints
+
+| Qué | Pedido |
+|---|---|
+| Quién soy y el equipo | `GET /api/me` |
+| Proyectos (para `project_id`) | `GET /api/projects` |
+| Listar tareas | `GET /api/tasks` (filtros opcionales: `?assignee=pancho`, `?assignee=none`, `?status=pendiente`, `?project_id=1`) |
+| Crear | `POST /api/tasks` con JSON |
+| Editar | `PATCH /api/tasks` con JSON: `id` y solo los campos a cambiar |
+| Borrar | `DELETE /api/tasks?id=12` |
+
+Las respuestas son JSON. Si algo falla vuelve `{ "error": "…" }` con el código HTTP.
+
+## Ejemplos (bash / Git Bash)
+
+```bash
+API=https://dashboard-a-p.vercel.app/api
+AUTH="Authorization: Bearer $DASHBOARD_TOKEN"
+
+# Tareas pendientes de Pancho
+curl -s -H "$AUTH" "$API/tasks?assignee=pancho&status=pendiente"
+
+# Crear una tarea para Pancho
+curl -s -H "$AUTH" -H "Content-Type: application/json" -X POST "$API/tasks" \
+  -d '{"title":"Llamar a las peluquerías de Pocitos","assignee":"pancho","priority":1,"due_date":"2026-12-18","project_id":1}'
+
+# Marcarla en curso
+curl -s -H "$AUTH" -H "Content-Type: application/json" -X PATCH "$API/tasks" -d '{"id":12,"status":"en_curso"}'
+
+# Borrarla
+curl -s -H "$AUTH" -X DELETE "$API/tasks?id=12"
+```
+
+## Ejemplos (PowerShell)
+
+```powershell
+$api = "https://dashboard-a-p.vercel.app/api"
+$h = @{ Authorization = "Bearer $env:DASHBOARD_TOKEN" }
+
+Invoke-RestMethod "$api/tasks?assignee=agustin" -Headers $h
+
+$body = @{ title = "Revisar el cotizador"; assignee = "agustin"; priority = 2 } | ConvertTo-Json
+Invoke-RestMethod "$api/tasks" -Method Post -Headers $h -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+
+$body = @{ id = 12; status = "hecha" } | ConvertTo-Json
+Invoke-RestMethod "$api/tasks" -Method Patch -Headers $h -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+
+Invoke-RestMethod "$api/tasks?id=12" -Method Delete -Headers $h
+```
+
+## Cómo trabajar
+
+- Antes de crear, listá las tareas abiertas para no duplicar una que ya existe.
+- Para borrar o cambiar varias tareas a la vez, mostrá primero cuáles son y pedí confirmación.
+- «Asignale a Pancho» → `assignee: "pancho"`; «para mí» → el `id` de `GET /api/me`.
+- Fechas relativas («el viernes») → convertilas a `AAAA-MM-DD` según la fecha de hoy.
+- Al terminar, contá qué tareas creaste o cambiaste, con su `id`.

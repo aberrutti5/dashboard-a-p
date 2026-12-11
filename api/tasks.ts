@@ -22,9 +22,25 @@ function date(v: unknown): string | null {
 }
 
 export default route({
+  // Filtros opcionales: ?assignee=pancho (o "none" = sin asignar), ?status=pendiente, ?project_id=1
   GET: async (req) => {
     await requireMember(req);
-    return query(`select * from tasks order by status = 'hecha', priority, due_date nulls last, id desc`);
+    const where: string[] = [];
+    const params: unknown[] = [];
+    const add = (sql: string, value: unknown) => {
+      params.push(value);
+      where.push(sql.replace("?", `$${params.length}`));
+    };
+    const q = req.query;
+    if (q.assignee === "none") where.push("assignee is null");
+    else if (typeof q.assignee === "string" && q.assignee) add("assignee = ?", assignee(q.assignee));
+    if (typeof q.status === "string" && q.status) add("status = ?", oneOf(q.status, STATUS, "Estado"));
+    if (typeof q.project_id === "string" && q.project_id) add("project_id = ?", intId(q.project_id, "Proyecto"));
+    return query(
+      `select * from tasks ${where.length ? `where ${where.join(" and ")}` : ""}
+       order by status = 'hecha', priority, due_date nulls last, id desc`,
+      params
+    );
   },
 
   POST: async (req) => {
