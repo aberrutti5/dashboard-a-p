@@ -151,7 +151,7 @@ function ContextSummary({ ctx }: { ctx: (typeof CONTEXTS)[number] }) {
 function RecentDrive() {
   const drive = useDrive();
   const state = useAsync(async () => {
-    const [ideas, web] = await Promise.all([drive.list(DRIVE.ideas, "", 15), drive.list(DRIVE.paginasWeb, "", 15)]);
+    const [ideas, web] = await Promise.all([drive.list(DRIVE.ideas, undefined, 15), drive.list(DRIVE.paginasWeb, undefined, 15)]);
     const byId = new Map<string, DriveFile>();
     for (const f of [...ideas, ...web]) byId.set(f.id, f);
     return [...byId.values()].sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime)).slice(0, 10);

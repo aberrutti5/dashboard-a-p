@@ -3,10 +3,10 @@ import { useAuth } from "../auth";
 import { DEMO } from "../config";
 import { personName } from "../types";
 
-type Options = { password: boolean; google: boolean; team: string[] };
+type Options = { team: string[] };
 
 export default function Login({ message, action }: { message?: string; action?: ReactNode }) {
-  const { signInPassword, signInGoogle, googleAvailable, error: googleError } = useAuth();
+  const { signInPassword } = useAuth();
   const [options, setOptions] = useState<Options | null>(null);
   const [member, setMember] = useState<string>("");
   const [password, setPassword] = useState("");
@@ -15,7 +15,7 @@ export default function Login({ message, action }: { message?: string; action?: 
 
   useEffect(() => {
     if (DEMO) {
-      setOptions({ password: true, google: true, team: ["agustin", "pancho"] });
+      setOptions({ team: ["agustin", "pancho"] });
       setMember("agustin");
       return;
     }
@@ -41,7 +41,7 @@ export default function Login({ message, action }: { message?: string; action?: 
     }
   }
 
-  const shown = message || error || googleError;
+  const shown = message || error;
 
   return (
     <div className="center">
@@ -52,7 +52,7 @@ export default function Login({ message, action }: { message?: string; action?: 
         {shown && <p className="alert">{shown}</p>}
         {action}
 
-        {options?.password && (
+        {options && (
           <form className="login-form" onSubmit={submit}>
             <div className="segmented" role="radiogroup" aria-label="¿Quién sos?">
               {options.team.map((id) => (
@@ -70,18 +70,7 @@ export default function Login({ message, action }: { message?: string; action?: 
             </button>
           </form>
         )}
-        {options && !options.password && (
-          <p className="alert">
-            Falta configurar <code>DASHBOARD_PASSWORD</code> en Vercel para entrar con contraseña.
-          </p>
-        )}
 
-        {options?.google && googleAvailable && (
-          <>
-            {options.password && <p className="muted small">o</p>}
-            <button className="btn" onClick={signInGoogle}>Entrar con Google</button>
-          </>
-        )}
       </div>
     </div>
   );

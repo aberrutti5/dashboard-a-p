@@ -6,8 +6,6 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default route({
   // Público: qué formas de entrar hay y quiénes forman el equipo (solo los ids).
   GET: async () => ({
-    password: true,
-    google: Boolean(process.env.GOOGLE_CLIENT_ID),
     team: team().map(({ id }) => id),
   }),
 

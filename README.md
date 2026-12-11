@@ -7,6 +7,6 @@ Tablero interno para organizar los proyectos (páginas web, Roblox).
 - **Respuestas del form**: cada presupuesto del cotizador, con estado de seguimiento, responsable y notas.
 - **Contextos**: `CONTEXTO-proyecto-*.md` leído en el momento desde Drive (solo lectura).
 
-Stack: Vite + React + TypeScript, funciones en `api/` sobre Vercel, Postgres en Neon y login con Google (solo los emails de `TEAM`). Drive se lee desde el navegador con el permiso de solo lectura de la sesión.
+Stack: Vite + React + TypeScript, funciones en `api/` sobre Vercel y Postgres en Neon. Se entra con contraseña por persona (Agustín o Pancho). Drive se lee desde el servidor con una cuenta de servicio que tiene la carpeta «ideas» compartida como Lector.
 
 Puesta en marcha: [SETUP.md](SETUP.md).

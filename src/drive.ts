@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAuth } from "./auth";
+import { useApi } from "./api";
 import { DEMO } from "./config";
 import { demoDrive } from "./demo";
 
@@ -13,54 +13,39 @@ export type DriveFile = {
   lastModifyingUser?: { displayName?: string };
 };
 
-/** Error cuando no se conectó Google: los componentes muestran el botón para conectar. */
-export const DRIVE_OFF = "drive-off";
-
-const FIELDS = "files(id,name,mimeType,modifiedTime,webViewLink,iconLink,lastModifyingUser(displayName))";
-
-/** Lectura de Drive con el token de la sesión (permiso de solo lectura). */
+/** Lectura de Drive a través del servidor (cuenta de servicio con permiso de Lector en «ideas»). */
 export function useDrive() {
-  const { driveToken: token, expireDrive: expire } = useAuth();
-
-  const get = useCallback(
-    async (url: string, as: "json" | "text" = "json") => {
-      if (DEMO) return demoDrive(url);
-      if (!token) throw new Error(DRIVE_OFF);
-      const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-      if (r.status === 401) expire();
-      if (!r.ok) throw new Error(r.status === 403 ? "Sin permiso para leer Drive con esta cuenta" : `Drive respondió ${r.status}`);
-      return as === "json" ? r.json() : r.text();
-    },
-    [token, expire]
-  );
+  const api = useApi();
 
   /** Archivos de una carpeta, del más reciente al más viejo. */
   const list = useCallback(
-    async (folderId: string, extra = "", pageSize = 50): Promise<DriveFile[]> => {
-      const q = `'${folderId}' in parents and trashed = false${extra ? ` and ${extra}` : ""}`;
-      const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&orderBy=modifiedTime desc&pageSize=${pageSize}&fields=${encodeURIComponent(FIELDS)}`;
-      return ((await get(url)) as { files: DriveFile[] }).files;
+    async (folderId: string, name?: string, limit = 50): Promise<DriveFile[]> => {
+      if (DEMO) return (demoDrive({ name }) as { files: DriveFile[] }).files;
+      const params = new URLSearchParams({ folder: folderId, limit: String(limit), ...(name ? { name } : {}) });
+      return (await api<{ files: DriveFile[] }>(`drive?${params}`)).files;
     },
-    [get]
+    [api]
   );
 
   const text = useCallback(
-    async (fileId: string): Promise<string> =>
-      (await get(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, "text")) as string,
-    [get]
+    async (fileId: string): Promise<string> => {
+      if (DEMO) return demoDrive({ file: fileId }) as string;
+      return (await api<{ text: string }>(`drive?file=${encodeURIComponent(fileId)}`)).text;
+    },
+    [api]
   );
 
   /** Busca un archivo por nombre en la carpeta y devuelve el más reciente (más de uno = aviso). */
   const findByName = useCallback(
     async (folderId: string, name: string) => {
-      const files = await list(folderId, `name = '${name.replace(/'/g, "\\'")}'`, 10);
+      const files = await list(folderId, name, 10);
       return { file: files[0] ?? null, duplicates: files.length > 1 };
     },
     [list]
   );
 
-  // Mismo objeto mientras no cambie el token, para no recargar en cada render.
-  return useMemo(() => ({ list, text, findByName, connected: Boolean(token) }), [list, text, findByName, token]);
+  // Mismo objeto mientras no cambie la sesión, para no recargar en cada render.
+  return useMemo(() => ({ list, text, findByName }), [list, text, findByName]);
 }
 
 /** Carga asíncrona simple con estado de carga y error. */

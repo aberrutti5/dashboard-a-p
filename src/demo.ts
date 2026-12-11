@@ -85,14 +85,13 @@ const DEMO_CONTEXT = `# Proyecto: venta de páginas web — contexto
 2. Publicar el cotizador con link público.
 `;
 
-export function demoDrive(url: string): unknown {
-  if (url.includes("alt=media")) return DEMO_CONTEXT;
+export function demoDrive({ file, name }: { file?: string; name?: string }): unknown {
+  if (file) return DEMO_CONTEXT;
   const files = [
     { id: "c1", name: "CONTEXTO-proyecto-paginas-web.md", mimeType: "text/markdown", modifiedTime: iso(1), webViewLink: "#", lastModifyingUser: { displayName: "Agustín Berrutti" } },
     { id: "c2", name: "cotizador-pagina-web.html", mimeType: "text/html", modifiedTime: iso(2), webViewLink: "#", lastModifyingUser: { displayName: "Agustín Berrutti" } },
     { id: "c3", name: "CONTEXTO-proyecto-roblox.md", mimeType: "text/markdown", modifiedTime: iso(34), webViewLink: "#", lastModifyingUser: { displayName: "Francisco Cancela" } },
     { id: "c4", name: "ragdoll-bowling", mimeType: "application/vnd.google-apps.folder", modifiedTime: iso(40), webViewLink: "#" },
   ];
-  const name = decodeURIComponent(url).match(/name = '([^']+)'/)?.[1];
   return { files: name ? files.filter((f) => f.name === name) : files };
 }

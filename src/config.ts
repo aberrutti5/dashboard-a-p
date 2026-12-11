@@ -1,4 +1,3 @@
-export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 export const FORM_URL = import.meta.env.VITE_FORM_URL ?? "";
 
 /** Modo demo: datos de ejemplo, sin Google ni base de datos. Solo en desarrollo (npm run dev → /?demo). */

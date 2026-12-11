@@ -5,7 +5,7 @@ import { HttpError } from "./http.js";
 
 export type Member = { id: string; email: string };
 
-/** Lee TEAM ("agustin=a@x.com,pancho=b@y.com") y devuelve la lista de personas habilitadas. */
+/** Lee TEAM ("agustin=a@x.com,pancho=b@y.com") y devuelve la lista de personas habilitadas (el email es opcional). */
 export function team(): Member[] {
   return (process.env.TEAM ?? "")
     .split(",")
@@ -79,11 +79,7 @@ export const bearer = (req: VercelRequest) => req.headers.authorization?.match(/
 
 const cache = new Map<string, { member: Member; until: number }>();
 
-/**
- * Acepta dos tipos de token (Authorization: Bearer …):
- * - Sesión del login con contraseña ("s_…"), guardada en la tabla sessions.
- * - Token de Google: se comprueba que sea de este Client ID y que el email esté en TEAM.
- */
+/** Comprueba la sesión (Authorization: Bearer s_…) y devuelve quién es. */
 export async function requireMember(req: VercelRequest): Promise<Member> {
   const token = bearer(req);
   if (!token) throw new HttpError(401, "Falta iniciar sesión");
@@ -91,7 +87,8 @@ export async function requireMember(req: VercelRequest): Promise<Member> {
   const hit = cache.get(token);
   if (hit && hit.until > Date.now()) return hit.member;
 
-  const member = token.startsWith(SESSION_PREFIX) ? await sessionMember(token) : await googleMember(token);
+  if (!token.startsWith(SESSION_PREFIX)) throw new HttpError(401, "La sesión venció. Volvé a entrar.");
+  const member = await sessionMember(token);
   cache.set(token, { member, until: Date.now() + 60_000 });
   return member;
 }
@@ -100,19 +97,5 @@ async function sessionMember(token: string): Promise<Member> {
   const [row] = await query<{ member: string }>(`select member from sessions where token_hash = $1 and expires_at > now()`, [hash(token)]);
   const member = row && team().find((m) => m.id === row.member);
   if (!member) throw new HttpError(401, "La sesión venció. Volvé a entrar.");
-  return member;
-}
-
-async function googleMember(token: string): Promise<Member> {
-  const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`);
-  if (!r.ok) throw new HttpError(401, "La sesión venció. Volvé a entrar.");
-  const info = (await r.json()) as { aud?: string; azp?: string; email?: string; email_verified?: string | boolean };
-
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId || (info.aud !== clientId && info.azp !== clientId)) throw new HttpError(401, "Token de otra aplicación");
-  if (!info.email || String(info.email_verified) !== "true") throw new HttpError(401, "Email no verificado");
-
-  const member = team().find((m) => m.email && m.email === info.email!.toLowerCase());
-  if (!member) throw new HttpError(403, "Esta cuenta no tiene acceso al dashboard");
   return member;
 }

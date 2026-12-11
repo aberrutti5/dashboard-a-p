@@ -1,12 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useMe } from "../App";
 import { useApi } from "../api";
-import { useAuth } from "../auth";
 import { personName } from "../types";
 
 export default function Settings() {
   const { me } = useMe();
-  const { driveToken, signInGoogle, googleAvailable } = useAuth();
 
   return (
     <div className="page">
@@ -15,17 +13,6 @@ export default function Settings() {
         <p className="muted">Cuenta de {personName(me.id)}.</p>
       </header>
       <ChangePassword />
-      <section className="card settings-card">
-        <h2>Google Drive</h2>
-        <p className="muted small">Solo hace falta para ver los contextos y la carpeta «ideas» dentro del dashboard. Es de solo lectura y dura una hora.</p>
-        {driveToken ? (
-          <p>Conectado.</p>
-        ) : googleAvailable ? (
-          <button className="btn" onClick={signInGoogle}>Conectar Google Drive</button>
-        ) : (
-          <p className="muted small">El login de Google no está disponible en este momento.</p>
-        )}
-      </section>
     </div>
   );
 }
