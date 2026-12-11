@@ -95,3 +95,10 @@ create table if not exists sessions (
   created_at timestamptz not null default now(),
   expires_at timestamptz not null
 );
+
+-- Contraseña de cada persona (scrypt con sal). Sin fila = todavía usa la contraseña inicial.
+create table if not exists member_passwords (
+  member     text primary key,
+  hash       text not null,
+  updated_at timestamptz not null default now()
+);

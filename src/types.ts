@@ -50,7 +50,7 @@ export type Lead = {
   visits: number;
 };
 
-export type Me = { me: { id: string }; team: { id: string }[] };
+export type Me = { me: { id: string; initialPassword: boolean }; team: { id: string }[] };
 
 export const TASK_STATUS: { id: TaskStatus; label: string }[] = [
   { id: "pendiente", label: "Pendiente" },

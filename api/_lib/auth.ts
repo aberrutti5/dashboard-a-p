@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { VercelRequest } from "@vercel/node";
 import { query } from "./db.js";
 import { HttpError } from "./http.js";
@@ -14,21 +14,47 @@ export function team(): Member[] {
     .map(([id, email]) => ({ id: id.trim(), email: (email ?? "").trim().toLowerCase() }));
 }
 
-// ---------- Login con contraseña compartida ----------
+// ---------- Login con contraseña (una por persona) ----------
 
 const SESSION_PREFIX = "s_";
 const SESSION_DAYS = 30;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export const passwordLoginEnabled = () => Boolean(process.env.DASHBOARD_PASSWORD);
+/** Contraseña inicial de quien todavía no la cambió (DASHBOARD_PASSWORD en Vercel, o 0000). */
+const initialPassword = () => process.env.DASHBOARD_PASSWORD || "0000";
 
-/** Compara la contraseña en tiempo constante. */
-export function checkPassword(password: string): boolean {
-  const expected = process.env.DASHBOARD_PASSWORD;
-  if (!expected) return false;
-  const a = createHash("sha256").update(password).digest();
-  const b = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(a, b);
+const sameText = (a: string, b: string) =>
+  timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
+
+function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  return `${salt}:${scryptSync(password, salt, 32).toString("hex")}`;
+}
+
+function matchesHash(password: string, stored: string): boolean {
+  const [salt, expected] = stored.split(":");
+  if (!salt || !expected) return false;
+  return timingSafeEqual(scryptSync(password, salt, 32), Buffer.from(expected, "hex"));
+}
+
+/** ¿La persona todavía usa la contraseña inicial? */
+export async function usesInitialPassword(memberId: string): Promise<boolean> {
+  const rows = await query(`select 1 from member_passwords where member = $1`, [memberId]);
+  return rows.length === 0;
+}
+
+/** Comprueba la contraseña de una persona: la propia si ya la cambió, si no la inicial. */
+export async function checkPassword(memberId: string, password: string): Promise<boolean> {
+  const [row] = await query<{ hash: string }>(`select hash from member_passwords where member = $1`, [memberId]);
+  return row ? matchesHash(password, row.hash) : sameText(password, initialPassword());
+}
+
+export async function setPassword(memberId: string, password: string) {
+  await query(
+    `insert into member_passwords (member, hash) values ($1, $2)
+     on conflict (member) do update set hash = excluded.hash, updated_at = now()`,
+    [memberId, hashPassword(password)]
+  );
 }
 
 /** Crea una sesión y devuelve el token (solo se guarda su hash). */

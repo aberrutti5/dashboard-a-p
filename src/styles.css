@@ -208,3 +208,8 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .login-form { display: grid; gap: 12px; width: 100%; text-align: left; }
 .login-form .segmented { justify-self: center; }
 .drive-off { display: grid; gap: 8px; justify-items: start; }
+.banner { background: var(--warn-bg); color: var(--warn); padding: 10px 32px; font-size: .9rem; }
+.banner a { color: inherit; font-weight: 600; }
+.settings-card { display: grid; gap: 12px; max-width: 460px; }
+.settings-card .btn { justify-self: start; }
+.ok-msg { color: var(--ok); margin: 0; }
