@@ -36,7 +36,7 @@ export default function Home() {
 
       <div className="grid-2">
         <section className="card">
-          <h2>Cotizador</h2>
+          <h2>Cotizador / form</h2>
           {FORM_URL ? (
             <p>
               Link público: <a href={FORM_URL} target="_blank" rel="noreferrer">{FORM_URL}</a>{" "}

@@ -15,6 +15,6 @@ export const LINKS = [
   { label: "Carpeta «ideas»", url: folderUrl(DRIVE.ideas), hint: "Drive" },
   { label: "Carpeta «paginas-web»", url: folderUrl(DRIVE.paginasWeb), hint: "Drive" },
   { label: "Carpeta «ragdoll-bowling»", url: folderUrl(DRIVE.ragdollBowling), hint: "Drive" },
-  { label: "Repo del cotizador", url: "https://github.com/aberrutti5/cotizador-paginas-web", hint: "GitHub" },
+  { label: "Repo del cotizador / form", url: "https://github.com/aberrutti5/cotizador-paginas-web", hint: "GitHub" },
   { label: "Repo del dashboard", url: "https://github.com/aberrutti5/dashboard-a-p", hint: "GitHub" },
 ];
