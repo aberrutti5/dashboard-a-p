@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.0.1 — 11/12/2026
+
+- Arreglo: el inicio decía «No hay ningún CONTEXTO-….md en «ideas»». Ahora los contextos se buscan recorriendo «ideas» y sus subcarpetas, y aparecen aunque se acaben de subir.
+
 ## 1.0 — 11/12/2026
 
 Primera versión:

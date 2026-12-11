@@ -5,6 +5,8 @@ import { HttpError, route } from "./_lib/http.js";
 
 const FIELDS = "files(id,name,mimeType,modifiedTime,webViewLink,iconLink,lastModifyingUser(displayName))";
 const DRIVE_ID = /^[A-Za-z0-9_-]{10,100}$/;
+/** Carpeta «ideas», la única compartida con la cuenta de servicio. */
+const IDEAS = "10Z9V210C-YLHU3llh3uWoNkGmwiIxj7T";
 
 const param = (v: unknown) => (typeof v === "string" ? v : undefined);
 function driveId(v: unknown, field: string) {
@@ -22,12 +24,29 @@ export default route({
     await requireMember(req);
 
     if (req.query.contexts) {
-      const params = new URLSearchParams({
-        q: "name contains 'CONTEXTO-' and trashed = false and mimeType != 'application/vnd.google-apps.folder'",
-        pageSize: "200",
-        fields: "files(id,name,parents,modifiedTime,webViewLink,lastModifyingUser(displayName))",
-      });
-      const { files } = (await driveGet(`files?${params}`)) as { files: DriveContextFile[] };
+      // Se recorre «ideas» y sus subcarpetas en vez de buscar por nombre: la búsqueda general de Drive
+      // no devuelve los archivos que la cuenta de servicio ve solo por la carpeta compartida, ni los recién subidos.
+      const list = async (q: string, fields: string) => {
+        const out: DriveContextFile[] = [];
+        let pageToken = "";
+        do {
+          const params = new URLSearchParams({ q, pageSize: "1000", fields: `nextPageToken,files(${fields})` });
+          if (pageToken) params.set("pageToken", pageToken);
+          const page = (await driveGet(`files?${params}`)) as { files: DriveContextFile[]; nextPageToken?: string };
+          out.push(...page.files);
+          pageToken = page.nextPageToken ?? "";
+        } while (pageToken);
+        return out;
+      };
+      const folders = await list(
+        `'${IDEAS}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'`,
+        "id"
+      );
+      const parents = [IDEAS, ...folders.map((f) => f.id)].map((id) => `'${id}' in parents`).join(" or ");
+      const files = await list(
+        `(${parents}) and trashed = false and mimeType != 'application/vnd.google-apps.folder'`,
+        "id,name,parents,modifiedTime,webViewLink,lastModifyingUser(displayName)"
+      );
       return { contexts: groupContexts(files) };
     }
 

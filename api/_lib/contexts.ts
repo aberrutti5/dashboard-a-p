@@ -1,5 +1,5 @@
 // Detección de proyectos: cada archivo CONTEXTO-….md dentro de «ideas» es un proyecto con contexto.
-// (La cuenta de servicio solo ve «ideas», así que buscar en todo su Drive alcanza.)
+// Se buscan en «ideas» y en sus subcarpetas directas (api/drive.ts).
 
 export type DriveContextFile = {
   id: string;
