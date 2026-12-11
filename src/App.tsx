@@ -2,7 +2,8 @@ import { createContext, useContext } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useResource } from "./api";
 import { useAuth } from "./auth";
-import { CONTEXTS, DEMO } from "./config";
+import { DEMO } from "./config";
+import { ContextsProvider, useContexts } from "./contexts";
 import ContextPage from "./pages/Context";
 import Home from "./pages/Home";
 import Leads from "./pages/Leads";
@@ -40,6 +41,7 @@ function Shell() {
 
   return (
     <MeContext.Provider value={{ ...me.data, refreshMe: () => void me.reload() }}>
+    <ContextsProvider>
       <div className="layout">
         <aside className="sidebar">
           <div className="brand">
@@ -55,9 +57,7 @@ function Shell() {
             <NavLink to="/respuestas">Respuestas del form</NavLink>
             <NavLink to="/ajustes">Ajustes</NavLink>
             <span className="nav-label">Contextos</span>
-            {CONTEXTS.map((c) => (
-              <NavLink key={c.key} to={`/contexto/${c.key}`}>{c.label}</NavLink>
-            ))}
+            <ContextLinks />
           </nav>
           <div className="sidebar-foot">
             {DEMO && <span className="pill warn">Modo demo</span>}
@@ -81,6 +81,21 @@ function Shell() {
           </Routes>
         </main>
       </div>
+    </ContextsProvider>
     </MeContext.Provider>
+  );
+}
+
+function ContextLinks() {
+  const { data, loading, error } = useContexts();
+  if (loading) return <span className="nav-hint">Leyendo Drive…</span>;
+  if (error) return <span className="nav-hint" title={error}>Drive no disponible</span>;
+  if (!data?.length) return <span className="nav-hint">Ninguno en «ideas»</span>;
+  return (
+    <>
+      {data.map((c) => (
+        <NavLink key={c.key} to={`/contexto/${c.key}`}>{c.label}</NavLink>
+      ))}
+    </>
   );
 }

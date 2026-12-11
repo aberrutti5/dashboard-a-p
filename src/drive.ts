@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApi } from "./api";
 import { DEMO } from "./config";
+import type { ProjectContext } from "./contexts";
 import { demoDrive } from "./demo";
 
 export type DriveFile = {
@@ -35,6 +36,12 @@ export function useDrive() {
     [api]
   );
 
+  /** Proyectos con contexto: cada CONTEXTO-….md dentro de «ideas». */
+  const contexts = useCallback(async (): Promise<ProjectContext[]> => {
+    if (DEMO) return demoDrive({ contexts: true }) as ProjectContext[];
+    return (await api<{ contexts: ProjectContext[] }>("drive?contexts=1")).contexts;
+  }, [api]);
+
   /** Busca un archivo por nombre en la carpeta y devuelve el más reciente (más de uno = aviso). */
   const findByName = useCallback(
     async (folderId: string, name: string) => {
@@ -45,7 +52,7 @@ export function useDrive() {
   );
 
   // Mismo objeto mientras no cambie la sesión, para no recargar en cada render.
-  return useMemo(() => ({ list, text, findByName }), [list, text, findByName]);
+  return useMemo(() => ({ list, text, findByName, contexts }), [list, text, findByName, contexts]);
 }
 
 /** Carga asíncrona simple con estado de carga y error. */

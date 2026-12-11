@@ -25,6 +25,15 @@ El dashboard lee Drive desde el servidor, con una cuenta de servicio. Nadie tien
 4. En la cuenta de servicio: **Claves → Agregar clave → Crear clave nueva → JSON**. Se descarga un archivo.
 5. En Vercel, variable **`GOOGLE_SERVICE_ACCOUNT`** (tipo **Secret**, Production) con el contenido completo de ese archivo. Después **Redeploy**. Borrar el archivo descargado.
 
+### Proyectos nuevos
+
+Cada archivo `CONTEXTO-….md` dentro de «ideas» (en la raíz o en una subcarpeta) es un proyecto: aparece solo en el menú, en el inicio con sus últimas decisiones y con su página de contexto.
+
+- Ejemplo: carpeta `app-turnos` con `CONTEXTO-proyecto-app-turnos.md` adentro → «App turnos».
+- El nombre sale del archivo. Para ponerle tildes, agregarlo en `LABELS` de `api/_lib/contexts.ts`.
+- Una carpeta sin `CONTEXTO-….md` no aparece.
+- Si hay dos archivos con el mismo nombre, se muestra el más reciente con un aviso.
+
 ## 3. Publicar (Vercel)
 
 1. En Vercel: **Add New → Project** e importar `aberrutti5/dashboard-a-p`. Vercel detecta Vite solo.

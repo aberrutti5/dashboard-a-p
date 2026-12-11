@@ -85,8 +85,14 @@ const DEMO_CONTEXT = `# Proyecto: venta de páginas web — contexto
 2. Publicar el cotizador con link público.
 `;
 
-export function demoDrive({ file, name }: { file?: string; name?: string }): unknown {
+export function demoDrive({ file, name, contexts }: { file?: string; name?: string; contexts?: boolean }): unknown {
   if (file) return DEMO_CONTEXT;
+  if (contexts)
+    return [
+      { key: "paginas-web", label: "Páginas web", name: "CONTEXTO-proyecto-paginas-web.md", fileId: "c1", folder: "pw", modifiedTime: iso(1), webViewLink: "#", lastModifiedBy: "Agustín Berrutti", duplicates: false },
+      { key: "roblox", label: "Roblox", name: "CONTEXTO-proyecto-roblox.md", fileId: "c3", folder: "ideas", modifiedTime: iso(34), webViewLink: "#", lastModifiedBy: "Francisco Cancela", duplicates: false },
+      { key: "app-turnos", label: "App turnos", name: "CONTEXTO-proyecto-app-turnos.md", fileId: "c5", folder: "turnos", modifiedTime: iso(50), webViewLink: "#", lastModifiedBy: "Agustín Berrutti", duplicates: true },
+    ];
   const files = [
     { id: "c1", name: "CONTEXTO-proyecto-paginas-web.md", mimeType: "text/markdown", modifiedTime: iso(1), webViewLink: "#", lastModifyingUser: { displayName: "Agustín Berrutti" } },
     { id: "c2", name: "cotizador-pagina-web.html", mimeType: "text/html", modifiedTime: iso(2), webViewLink: "#", lastModifyingUser: { displayName: "Agustín Berrutti" } },

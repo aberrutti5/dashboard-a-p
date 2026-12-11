@@ -213,3 +213,4 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .settings-card { display: grid; gap: 12px; max-width: 460px; }
 .settings-card .btn { justify-self: start; }
 .ok-msg { color: var(--ok); margin: 0; }
+.nav-hint { padding: 6px 12px; font-size: .85rem; color: var(--muted); }

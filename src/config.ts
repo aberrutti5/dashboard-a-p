@@ -18,10 +18,3 @@ export const LINKS = [
   { label: "Repo del cotizador", url: "https://github.com/aberrutti5/cotizador-paginas-web", hint: "GitHub" },
   { label: "Repo del dashboard", url: "https://github.com/aberrutti5/dashboard-a-p", hint: "GitHub" },
 ];
-
-/** Contextos compartidos: se buscan por nombre en su carpeta (el id cambia con cada subida). */
-export const CONTEXTS = [
-  { key: "paginas-web", label: "Páginas web", folder: DRIVE.paginasWeb, name: "CONTEXTO-proyecto-paginas-web.md" },
-  { key: "roblox", label: "Roblox", folder: DRIVE.ideas, name: "CONTEXTO-proyecto-roblox.md" },
-] as const;
-export type ContextKey = (typeof CONTEXTS)[number]["key"];

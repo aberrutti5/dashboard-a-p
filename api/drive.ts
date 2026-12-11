@@ -1,4 +1,5 @@
 import { requireMember } from "./_lib/auth.js";
+import { groupContexts, type DriveContextFile } from "./_lib/contexts.js";
 import { driveGet } from "./_lib/google.js";
 import { HttpError, route } from "./_lib/http.js";
 
@@ -15,9 +16,20 @@ function driveId(v: unknown, field: string) {
 // Lectura de Drive para el equipo:
 //   GET /api/drive?folder=ID[&name=archivo][&limit=n]  → { files }
 //   GET /api/drive?file=ID                              → { text }
+//   GET /api/drive?contexts=1                           → { contexts } (cada CONTEXTO-….md es un proyecto)
 export default route({
   GET: async (req) => {
     await requireMember(req);
+
+    if (req.query.contexts) {
+      const params = new URLSearchParams({
+        q: "name contains 'CONTEXTO-' and trashed = false and mimeType != 'application/vnd.google-apps.folder'",
+        pageSize: "200",
+        fields: "files(id,name,parents,modifiedTime,webViewLink,lastModifyingUser(displayName))",
+      });
+      const { files } = (await driveGet(`files?${params}`)) as { files: DriveContextFile[] };
+      return { contexts: groupContexts(files) };
+    }
 
     if (req.query.file) {
       const id = driveId(req.query.file, "Archivo");

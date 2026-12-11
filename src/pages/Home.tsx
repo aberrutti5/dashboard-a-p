@@ -2,7 +2,8 @@ import DriveError from "../components/DriveError";
 import { Link } from "react-router-dom";
 import { useMe } from "../App";
 import { useResource } from "../api";
-import { CONTEXTS, DRIVE, FORM_URL, LINKS, folderUrl } from "../config";
+import { DRIVE, FORM_URL, LINKS, folderUrl } from "../config";
+import { useContexts, type ProjectContext } from "../contexts";
 import { useAsync, useDrive, type DriveFile } from "../drive";
 import { latestDecisions, plain } from "../markdown";
 import { ago, shortDate } from "../format";
@@ -66,7 +67,7 @@ export default function Home() {
 
       <h2 className="section-title">Lo último de los contextos</h2>
       <div className="grid-2">
-        {CONTEXTS.map((c) => <ContextSummary key={c.key} ctx={c} />)}
+        <ContextSummaries />
       </div>
 
       <div className="grid-2">
@@ -105,14 +106,17 @@ function Stat({ to, value, label, accent }: { to: string; value: number; label: 
   );
 }
 
-function ContextSummary({ ctx }: { ctx: (typeof CONTEXTS)[number] }) {
+function ContextSummaries() {
+  const { data, loading, error } = useContexts();
+  if (loading) return <section className="card muted">Leyendo Drive…</section>;
+  if (error) return <section className="card"><DriveError error={error} /></section>;
+  if (!data?.length) return <section className="card muted">No hay ningún CONTEXTO-….md en «ideas».</section>;
+  return <>{data.map((c) => <ContextSummary key={c.key} ctx={c} />)}</>;
+}
+
+function ContextSummary({ ctx }: { ctx: ProjectContext }) {
   const drive = useDrive();
-  const state = useAsync(async () => {
-    const { file, duplicates } = await drive.findByName(ctx.folder, ctx.name);
-    if (!file) return null;
-    const md = await drive.text(file.id);
-    return { file, duplicates, decisions: latestDecisions(md, 4) };
-  }, [ctx.key, drive]);
+  const state = useAsync(async () => ({ decisions: latestDecisions(await drive.text(ctx.fileId), 4) }), [ctx.fileId, drive]);
 
   return (
     <section className="card">
@@ -122,14 +126,13 @@ function ContextSummary({ ctx }: { ctx: (typeof CONTEXTS)[number] }) {
       </div>
       {state.loading && <p className="muted">Leyendo Drive…</p>}
       <DriveError error={state.error} />
-      {state.data === null && !state.loading && !state.error && <p className="alert">No encontré {ctx.name} en Drive.</p>}
       {state.data && (
         <>
           <p className="muted small">
-            Actualizado {ago(state.data.file.modifiedTime)}
-            {state.data.file.lastModifyingUser?.displayName && ` por ${state.data.file.lastModifyingUser.displayName}`}
+            Actualizado {ago(ctx.modifiedTime)}
+            {ctx.lastModifiedBy && ` por ${ctx.lastModifiedBy}`}
           </p>
-          {state.data.duplicates && <p className="alert">Hay más de un archivo con este nombre en la carpeta.</p>}
+          {ctx.duplicates && <p className="alert">Hay más de un {ctx.name} en Drive: se muestra el más reciente.</p>}
           {state.data.decisions.length ? (
             <ul className="decisions">
               {state.data.decisions.map((d, i) => (
@@ -150,12 +153,14 @@ function ContextSummary({ ctx }: { ctx: (typeof CONTEXTS)[number] }) {
 
 function RecentDrive() {
   const drive = useDrive();
+  const contexts = useContexts();
+  const folders = [...new Set([DRIVE.ideas, ...(contexts.data ?? []).map((c) => c.folder).filter((f): f is string => Boolean(f))])];
   const state = useAsync(async () => {
-    const [ideas, web] = await Promise.all([drive.list(DRIVE.ideas, undefined, 15), drive.list(DRIVE.paginasWeb, undefined, 15)]);
+    const lists = await Promise.all(folders.map((f) => drive.list(f, undefined, 15)));
     const byId = new Map<string, DriveFile>();
-    for (const f of [...ideas, ...web]) byId.set(f.id, f);
+    for (const f of lists.flat()) byId.set(f.id, f);
     return [...byId.values()].sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime)).slice(0, 10);
-  }, [drive]);
+  }, [drive, folders.join()]);
 
   return (
     <section className="card">
