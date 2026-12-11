@@ -3,15 +3,19 @@ import { useMe } from "../App";
 import { useApi, useResource } from "../api";
 import { ago } from "../format";
 import { personName } from "../types";
+import { VERSION } from "../version";
 
 export default function Settings() {
   const { me } = useMe();
 
   return (
     <div className="page">
-      <header className="page-head">
-        <h1>Ajustes</h1>
-        <p className="muted">Cuenta de {personName(me.id)}.</p>
+      <header className="page-head row">
+        <div>
+          <h1>Ajustes</h1>
+          <p className="muted">Cuenta de {personName(me.id)}.</p>
+        </div>
+        <span className="pill version" title="Versión del dashboard">Versión {VERSION}</span>
       </header>
       <ChangePassword />
       <ApiKeys />

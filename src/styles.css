@@ -220,3 +220,4 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .key-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .key-form input { flex: 1; min-width: 160px; }
 .settings-card { max-width: 620px; }
+.page-head.row > .version { align-self: flex-start; }

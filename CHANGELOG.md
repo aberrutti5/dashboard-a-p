@@ -1,0 +1,17 @@
+# Versiones del dashboard
+
+La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba a la derecha. En cada cambio que se publique:
+
+- Arreglo o ajuste chico: subir el último número (1.0.0 → 1.0.1, se muestra «1.0.1»).
+- Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
+- Agregar una línea acá, arriba de todo, con la fecha.
+
+## 1.0 — 11/12/2026
+
+Primera versión:
+
+- Tareas por proyecto y por persona (tablero con estados, prioridad y fecha).
+- Respuestas del cotizador / form, con seguimiento.
+- Contextos de Drive: cada `CONTEXTO-….md` dentro de «ideas» aparece solo como proyecto.
+- Login con contraseña por persona (inicial 0000), cambiable en Ajustes.
+- Claves de API para que la IA de cada uno (Claude, Codex) maneje las tareas.
