@@ -53,6 +53,15 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
     return demoTokens;
   }
   if (resource === "projects") {
+    if (method === "POST") {
+      const p: Project = {
+        id: Math.max(...projects.map((x) => x.id)) + 1, slug: `demo-${Date.now()}`, name: String(b.name), description: "",
+        status: "activo", color: String(b.color || "#173f5f"), drive_folder_id: (b.drive_folder_id as string) ?? null,
+        context_file_name: (b.context_file_name as string) ?? null, open_tasks: 0, done_tasks: 0,
+      };
+      projects.push(p);
+      return p;
+    }
     return projects.map((p) => ({
       ...p,
       open_tasks: tasks.filter((t) => t.project_id === p.id && t.status !== "hecha").length,

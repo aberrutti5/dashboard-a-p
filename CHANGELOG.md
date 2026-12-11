@@ -6,6 +6,12 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.2 — 11/12/2026
+
+- Crear un proyecto desde una tarea: en el selector de proyecto (al agregar o al editar una tarea) está «+ Nuevo proyecto…». Se le pone nombre y, si se quiere, un contexto de Drive; puede quedar sin contexto.
+- En Tareas, al filtrar por un proyecto que tiene contexto aparece «Ver contexto».
+- La API acepta el contexto al crear o editar un proyecto (ver `IA.md`).
+
 ## 1.1 — 11/12/2026
 
 - «Lo último de los contextos» ya no lee solo la tabla de decisiones: junta todas las entradas con fecha del archivo (filas de tablas y viñetas, en cualquier sección), muestra las más nuevas y dice de qué sección es cada una.

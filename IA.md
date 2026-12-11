@@ -29,6 +29,7 @@ Personas (`assignee`): `agustin`, `pancho` o `null` (sin asignar).
 |---|---|
 | Quién soy y el equipo | `GET /api/me` |
 | Proyectos (para `project_id`) | `GET /api/projects` |
+| Crear proyecto | `POST /api/projects` con JSON: `name` (obligatorio) y, si tiene contexto, `context_file_name` (un `CONTEXTO-….md` de «ideas») y `drive_folder_id`. Sin esos dos queda sin contexto. Antes de crear uno, fijate que no exista ya con `GET /api/projects`. |
 | Listar tareas | `GET /api/tasks` (filtros opcionales: `?assignee=pancho`, `?assignee=none`, `?status=pendiente`, `?project_id=1`) |
 | Crear | `POST /api/tasks` con JSON |
 | Editar | `PATCH /api/tasks` con JSON: `id` y solo los campos a cambiar |

@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
+import { NEW_PROJECT, NewProjectDialog } from "../components/NewProject";
+import { useContexts } from "../contexts";
 import { isOverdue, shortDate } from "../format";
 import { personName, PRIORITY, TASK_STATUS, type Project, type Task, type TaskStatus } from "../types";
 
@@ -14,6 +17,9 @@ export default function Tasks() {
   const [filter, setFilter] = useState<Filter>({ project: "all", person: "all" });
   const [editing, setEditing] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Al crear un proyecto desde un selector, a quién avisarle el id nuevo.
+  const [newProjectFor, setNewProjectFor] = useState<((id: number) => void) | null>(null);
+  const contexts = useContexts();
 
   const visible = (tasks.data ?? []).filter(
     (t) =>
@@ -21,6 +27,9 @@ export default function Tasks() {
       (filter.person === "all" || (filter.person === "none" ? !t.assignee : t.assignee === filter.person))
   );
   const project = (id: number | null) => projects.data?.find((p) => p.id === id);
+  const askNewProject = (then: (id: number) => void) => setNewProjectFor(() => then);
+  const filtered = filter.project === "all" ? undefined : project(filter.project);
+  const filteredContext = filtered?.context_file_name ? contexts.data?.find((c) => c.name === filtered.context_file_name) : undefined;
 
   async function save(id: number, changes: Partial<Task>) {
     // Cambio optimista: se ve al instante y se revierte si falla.
@@ -66,6 +75,7 @@ export default function Tasks() {
             <option value="all">Todos los proyectos</option>
             {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
+          {filteredContext && <Link to={`/contexto/${filteredContext.key}`} className="small">Ver contexto</Link>}
           <div className="segmented" role="group" aria-label="Persona">
             {[{ id: "all", label: "Todos" }, ...team.map((m) => ({ id: m.id, label: personName(m.id) })), { id: "none", label: "Sin asignar" }].map((o) => (
               <button key={o.id} className={filter.person === o.id ? "on" : ""} onClick={() => setFilter({ ...filter, person: o.id })}>
@@ -81,6 +91,7 @@ export default function Tasks() {
         defaultProject={filter.project === "all" ? projects.data?.[0]?.id ?? null : filter.project}
         defaultAssignee={filter.person === "all" ? me.id : filter.person === "none" ? null : filter.person}
         onAdd={create}
+        onNewProject={askNewProject}
       />
 
       {(error || tasks.error) && <p className="alert">{error || tasks.error}</p>}
@@ -126,6 +137,19 @@ export default function Tasks() {
             setEditing(null);
           }}
           onDelete={() => remove(editing.id)}
+          onNewProject={askNewProject}
+        />
+      )}
+
+      {newProjectFor && (
+        <NewProjectDialog
+          projects={projects.data ?? []}
+          onClose={() => setNewProjectFor(null)}
+          onCreated={(p) => {
+            projects.setData((list) => [...(list ?? []), p]);
+            newProjectFor(p.id);
+            setNewProjectFor(null);
+          }}
         />
       )}
     </div>
@@ -159,8 +183,9 @@ function TaskCard({ task, project, onOpen, onMove }: { task: Task; project?: Pro
   );
 }
 
-function QuickAdd({ projects, defaultProject, defaultAssignee, onAdd }: {
+function QuickAdd({ projects, defaultProject, defaultAssignee, onAdd, onNewProject }: {
   projects: Project[]; defaultProject: number | null; defaultAssignee: string | null; onAdd: (t: Partial<Task>) => Promise<void>;
+  onNewProject: (then: (id: number) => void) => void;
 }) {
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState<number | null>(null);
@@ -176,19 +201,28 @@ function QuickAdd({ projects, defaultProject, defaultAssignee, onAdd }: {
   return (
     <form className="quick-add card" onSubmit={submit}>
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nueva tarea… (Enter para agregar)" aria-label="Nueva tarea" maxLength={200} />
-      <select value={pid ?? ""} onChange={(e) => setProjectId(e.target.value ? Number(e.target.value) : null)} aria-label="Proyecto de la nueva tarea">
+      <select
+        value={pid ?? ""}
+        onChange={(e) => {
+          if (e.target.value === NEW_PROJECT) onNewProject(setProjectId);
+          else setProjectId(e.target.value ? Number(e.target.value) : null);
+        }}
+        aria-label="Proyecto de la nueva tarea"
+      >
         {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        <option value={NEW_PROJECT}>+ Nuevo proyecto…</option>
       </select>
       <button className="btn primary" disabled={!title.trim()}>Agregar</button>
     </form>
   );
 }
 
-function TaskEditor({ task, projects, team, onClose, onSave, onDelete }: {
+function TaskEditor({ task, projects, team, onClose, onSave, onDelete, onNewProject }: {
   task: Task; projects: Project[]; team: string[]; onClose: () => void; onSave: (c: Partial<Task>) => Promise<void>; onDelete: () => void;
+  onNewProject: (then: (id: number) => void) => void;
 }) {
   const [draft, setDraft] = useState(task);
-  const set = <K extends keyof Task>(k: K, v: Task[K]) => setDraft({ ...draft, [k]: v });
+  const set = <K extends keyof Task>(k: K, v: Task[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   return (
     <div className="overlay" onClick={onClose}>
@@ -209,9 +243,16 @@ function TaskEditor({ task, projects, team, onClose, onSave, onDelete }: {
         <label>Notas<textarea rows={5} value={draft.notes} onChange={(e) => set("notes", e.target.value)} maxLength={4000} /></label>
         <div className="fields">
           <label>Proyecto
-            <select value={draft.project_id ?? ""} onChange={(e) => set("project_id", e.target.value ? Number(e.target.value) : null)}>
+            <select
+              value={draft.project_id ?? ""}
+              onChange={(e) => {
+                if (e.target.value === NEW_PROJECT) onNewProject((id) => set("project_id", id));
+                else set("project_id", e.target.value ? Number(e.target.value) : null);
+              }}
+            >
               <option value="">Sin proyecto</option>
               {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value={NEW_PROJECT}>+ Nuevo proyecto…</option>
             </select>
           </label>
           <label>Responsable
