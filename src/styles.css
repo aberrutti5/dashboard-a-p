@@ -175,8 +175,8 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .tl-when { font-weight: 600; color: var(--c); }
 .timeline li:first-child .tl-when { color: var(--ink); }
 .tl-who { display: inline-flex; align-items: center; gap: 5px; }
-.avatar {
-  --h: 200; width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
+.tl-avatar {
+  --h: 200; flex: none; width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
   font-size: .68rem; font-weight: 700; color: #fff; background: hsl(var(--h) 55% 45%);
 }
 .tl-section { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--c) 12%, transparent); color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
@@ -235,7 +235,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .task-moves { display: flex; flex-direction: column; justify-content: center; padding: 0 8px; gap: 4px; }
 .task-moves .link { text-decoration: none; font-size: 1rem; }
 .tag { font-size: .72rem; font-weight: 600; color: var(--c); }
-.avatar { font-size: .75rem; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.avatar { white-space: nowrap; font-size: .75rem; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .avatar.pancho { background: color-mix(in srgb, #8a4fd1 16%, transparent); color: #8a4fd1; }
 .avatar.none { background: none; color: var(--muted); border: 1px dashed var(--line); }
 

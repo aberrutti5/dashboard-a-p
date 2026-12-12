@@ -66,7 +66,7 @@ function ContextCard({ ctx, index, color }: { ctx: ProjectContext; index: number
                       <span className="tl-when" title={d.date}>{relativeDay(d.date)}</span>
                       {d.who && (
                         <span className="tl-who">
-                          <span className="avatar" style={{ "--h": hue(d.who) } as CSSProperties} aria-hidden="true">
+                          <span className="tl-avatar" style={{ "--h": hue(d.who) } as CSSProperties} aria-hidden="true">
                             {d.who.charAt(0)}
                           </span>
                           {d.who}
