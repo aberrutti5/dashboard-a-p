@@ -10,6 +10,7 @@ import Leads from "./pages/Leads";
 import Login from "./pages/Login";
 import Settings from "./pages/Settings";
 import Tasks from "./pages/Tasks";
+import { THEMES, useTheme, type Theme } from "./theme";
 import { personName, type Me } from "./types";
 
 const MeContext = createContext<(Me & { refreshMe: () => void }) | null>(null);
@@ -68,6 +69,7 @@ function Shell() {
             {DEMO && <span className="pill warn">Modo demo</span>}
             <span>{personName(me.data.me.id)}</span>
             <button className="link" onClick={signOut}>Salir</button>
+            <ThemeSelect />
           </div>
         </aside>
         <main className="main">
@@ -102,5 +104,14 @@ function ContextLinks() {
         <NavLink key={c.key} to={`/contexto/${c.key}`}>{c.label}</NavLink>
       ))}
     </>
+  );
+}
+
+function ThemeSelect() {
+  const { theme, choose } = useTheme();
+  return (
+    <select className="theme-select" value={theme} onChange={(e) => choose(e.target.value as Theme)} aria-label="Tema" title="Tema claro u oscuro">
+      {THEMES.map((t) => <option key={t.id} value={t.id}>{t.id === "dark" ? "☾ " : t.id === "light" ? "☀ " : "◐ "}{t.label}</option>)}
+    </select>
   );
 }

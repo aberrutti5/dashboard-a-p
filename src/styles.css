@@ -20,11 +20,20 @@
   font-size: 15px;
   line-height: 1.5;
 }
+/* Oscuro: elegido a mano (data-theme="dark") o por el sistema si el tema está en automático. */
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  --bg: #0f151b; --surface: #17212a; --ink: #e6edf3; --muted: #93a2b0; --line: #26333f;
+  --brand: #4f8fc0; --accent: #3fb6c1; --warn: #f0b45a; --warn-bg: #3a2a10; --danger: #ff8a80; --danger-bg: #3a1714; --ok: #6ad08c;
+  --shadow: none;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #0f151b; --surface: #17212a; --ink: #e6edf3; --muted: #93a2b0; --line: #26333f;
     --brand: #4f8fc0; --accent: #3fb6c1; --warn: #f0b45a; --warn-bg: #3a2a10; --danger: #ff8a80; --danger-bg: #3a1714; --ok: #6ad08c;
     --shadow: none;
+    color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
@@ -223,3 +232,4 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .page-head.row > .version { align-self: flex-start; }
 .reconnect { max-width: 420px; display: grid; gap: 10px; }
 .reconnect .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.theme-select { width: auto; padding: 3px 6px; font-size: .82rem; }

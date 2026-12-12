@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.3 — 12/12/2026
+
+- Modo claro u oscuro: selector abajo en el menú (Automático, Claro, Oscuro). Automático sigue al sistema. La elección se guarda en cada navegador.
+
 ## 1.2.1 — 12/12/2026
 
 - El tablero se actualiza solo: cada minuto con la pestaña a la vista, al volver a la pestaña y al recuperar la conexión. Drive, cada 5 minutos.
