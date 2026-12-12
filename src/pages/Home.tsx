@@ -27,12 +27,36 @@ export default function Home() {
         <p className="muted">{new Date().toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" })}</p>
       </header>
 
+      <section className="card">
+        <div className="card-head">
+          <h2>Tus tareas</h2>
+          <Link to="/tareas">Ver todas</Link>
+        </div>
+        {tasks.loading && <p className="muted">Cargando…</p>}
+        {tasks.error && <p className="alert">{tasks.error}</p>}
+        {!tasks.loading && mine.length === 0 && <p className="muted">No tenés tareas abiertas.</p>}
+        <ul className="list">
+          {mine.slice(0, 8).map((t) => (
+            <li key={t.id}>
+              <span className={`dot p${t.priority}`} title={`Prioridad ${PRIORITY[t.priority]}`} />
+              <span className="grow">{t.title}</span>
+              <span className="muted small">{projectName(t.project_id)}</span>
+              {t.due_date && <span className="pill">{shortDate(t.due_date)}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="stats">
         <Stat to="/tareas" value={mine.length} label="Tareas tuyas abiertas" />
         <Stat to="/tareas" value={unassigned.length} label="Tareas sin asignar" />
         <Stat to="/respuestas" value={newLeads.length} label="Respuestas nuevas del form" accent={newLeads.length > 0} />
         <Stat to="/respuestas" value={leads.data?.length ?? 0} label="Presupuestos en total" />
       </section>
+
+      <ContextFeed projects={projects.data ?? null} />
+
+      <RecentDrive />
 
       <div className="grid-2">
         <section className="card">
@@ -63,32 +87,6 @@ export default function Home() {
             ))}
           </ul>
         </section>
-      </div>
-
-      <ContextFeed projects={projects.data ?? null} />
-
-      <div className="grid-2">
-        <section className="card">
-          <div className="card-head">
-            <h2>Tus tareas</h2>
-            <Link to="/tareas">Ver todas</Link>
-          </div>
-          {tasks.loading && <p className="muted">Cargando…</p>}
-          {tasks.error && <p className="alert">{tasks.error}</p>}
-          {!tasks.loading && mine.length === 0 && <p className="muted">No tenés tareas abiertas.</p>}
-          <ul className="list">
-            {mine.slice(0, 8).map((t) => (
-              <li key={t.id}>
-                <span className={`dot p${t.priority}`} title={`Prioridad ${PRIORITY[t.priority]}`} />
-                <span className="grow">{t.title}</span>
-                <span className="muted small">{projectName(t.project_id)}</span>
-                {t.due_date && <span className="pill">{shortDate(t.due_date)}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <RecentDrive />
       </div>
     </div>
   );
