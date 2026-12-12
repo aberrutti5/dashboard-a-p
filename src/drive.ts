@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApi } from "./api";
 import { DEMO } from "./config";
 import type { ProjectContext } from "./contexts";
 import { demoDrive } from "./demo";
+import { REFRESH, useRefresh } from "./refresh";
 
 export type DriveFile = {
   id: string;
@@ -55,20 +56,30 @@ export function useDrive() {
   return useMemo(() => ({ list, text, findByName, contexts }), [list, text, findByName, contexts]);
 }
 
-/** Carga asíncrona simple con estado de carga y error. */
-export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
+/**
+ * Carga asíncrona con estado de carga y error. Se actualiza sola cada `everyMs` (por defecto, como Drive)
+ * y al volver a la pestaña; si una actualización falla, se conservan los datos que ya había.
+ */
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[], everyMs = REFRESH.drive) {
   const [state, setState] = useState<{ data: T | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: true });
+  const [tick, setTick] = useState(0);
+  const latest = useRef(fn);
+  latest.current = fn;
+
   useEffect(() => {
     let alive = true;
-    setState((s) => ({ ...s, loading: true }));
-    fn().then(
+    const background = tick > 0;
+    if (!background) setState((s) => ({ ...s, loading: true }));
+    latest.current().then(
       (data) => alive && setState({ data, error: null, loading: false }),
-      (e: Error) => alive && setState({ data: null, error: e.message, loading: false })
+      (e: Error) => alive && setState((s) => (background && s.data !== null ? s : { data: null, error: e.message, loading: false }))
     );
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, tick]);
+
+  useRefresh(() => setTick((t) => t + 1), state.data === null && state.error ? 30_000 : everyMs);
   return state;
 }

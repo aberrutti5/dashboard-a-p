@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.2.1 — 12/12/2026
+
+- El tablero se actualiza solo: cada minuto con la pestaña a la vista, al volver a la pestaña y al recuperar la conexión. Drive, cada 5 minutos.
+- Arreglo: después de un rato sin conexión o con la PC suspendida, la app ya no queda en la pantalla de login ni borra las tareas. Las lecturas que fallan se reintentan solas, una actualización fallida conserva lo que ya se veía y, si no hay servidor, aparece «Reconectando…» hasta que vuelve.
+
 ## 1.2 — 11/12/2026
 
 - Crear un proyecto desde una tarea: en el selector de proyecto (al agregar o al editar una tarea) está «+ Nuevo proyecto…». Se le pone nombre y, si se quiere, un contexto de Drive; puede quedar sin contexto.

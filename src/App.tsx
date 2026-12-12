@@ -25,16 +25,21 @@ function Shell() {
   const { signOut } = useAuth();
   const me = useResource<Me>("me");
 
-  if (me.error) {
+  // Sin respuesta del servidor (por ejemplo, al volver de la suspensión): se reintenta solo, sin pedir la contraseña.
+  // Si la sesión venció de verdad, la API responde 401 y se vuelve al login.
+  if (me.error && !me.data) {
     return (
-      <Login
-        message={me.error}
-        action={
-          <button className="btn" onClick={signOut}>
-            Entrar con otra cuenta
-          </button>
-        }
-      />
+      <div className="center">
+        <div className="card reconnect">
+          <h2>Reconectando…</h2>
+          <p className="muted">{me.error}</p>
+          <p className="muted small">Se vuelve a intentar solo cada pocos segundos.</p>
+          <div className="row">
+            <button className="btn primary" onClick={() => me.reload()}>Reintentar ahora</button>
+            <button className="btn" onClick={signOut}>Entrar con otra cuenta</button>
+          </div>
+        </div>
+      </div>
     );
   }
   if (!me.data) return <div className="center muted">Cargando…</div>;

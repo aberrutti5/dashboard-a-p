@@ -221,3 +221,5 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .key-form input { flex: 1; min-width: 160px; }
 .settings-card { max-width: 620px; }
 .page-head.row > .version { align-self: flex-start; }
+.reconnect { max-width: 420px; display: grid; gap: 10px; }
+.reconnect .row { display: flex; gap: 8px; flex-wrap: wrap; }
