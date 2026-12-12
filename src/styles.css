@@ -307,31 +307,30 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .reconnect .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .theme-select { width: auto; padding: 3px 6px; font-size: .82rem; }
 
-/* Olas de entrada (ShoreIntro): suben, rompen en la orilla y se retiran, detrás del contenido. */
-.shore { position: fixed; inset: auto 0 0 0; height: 55vh; z-index: -1; pointer-events: none; overflow: hidden; animation: shore-fade 4.2s ease-out forwards; }
-.shore-sand {
-  position: absolute; inset: auto 0 0 0; height: 38%;
-  background: linear-gradient(to top, color-mix(in srgb, #d9c29a 30%, transparent), transparent);
-  opacity: 0; animation: sand-in 4.2s ease-out forwards;
+/* Orilla de entrada (ShoreIntro): minimalista y en diagonal, detrás del contenido. */
+.shore { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+/* Banda girada: su borde superior es la orilla. Se mueve en perpendicular a la diagonal. */
+.shore-tide {
+  position: absolute; left: -60vmax; right: -60vmax; top: 50%; height: 60vmax;
+  transform-origin: 50% 0; transform: rotate(-28deg) translateY(70vmax);
+  animation: shore-tide 4.2s cubic-bezier(.45, .05, .25, 1) forwards;
 }
-.shore-tide { position: absolute; inset: 0; transform: translateY(100%); animation: shore-tide 4.2s cubic-bezier(.45, .05, .25, 1) forwards; }
-.shore-wave { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; animation: wave-drift linear infinite; }
-.shore-wave.far path { fill: color-mix(in srgb, var(--brand) 32%, transparent); }
-.shore-wave.mid path { fill: color-mix(in srgb, var(--accent) 38%, transparent); }
-.shore-wave.near path { fill: color-mix(in srgb, var(--accent) 50%, transparent); }
-.shore-wave.foam path { fill: none; stroke: color-mix(in srgb, #fff 70%, transparent); stroke-width: 3; vector-effect: non-scaling-stroke; }
-.shore-wave.far { animation-duration: 9s; height: 100%; }
-.shore-wave.mid { animation-duration: 6.5s; animation-direction: reverse; height: 92%; }
-.shore-wave.near, .shore-wave.foam { animation-duration: 5s; height: 84%; }
+.shore-lines { position: absolute; left: 0; top: 0; width: 200%; height: 28vmax; overflow: visible; animation: wave-drift 14s linear infinite; }
+.shore-lines path { fill: none; stroke: var(--accent); vector-effect: non-scaling-stroke; }
+.shore-lines .l1 { stroke-width: 1.5; opacity: .7; }
+.shore-lines .l2 { stroke-width: 1; opacity: .35; }
+.shore-lines .l3 { stroke-width: 1; opacity: .14; }
+.shore-lines .water { stroke: none; fill: color-mix(in srgb, var(--accent) 6%, transparent); }
+/* El velo sigue por debajo de las líneas y se desvanece. */
+.shore-tide::after { content: ""; position: absolute; left: 0; right: 0; top: calc(28vmax - 1px); bottom: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%); }
 @keyframes wave-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-/* Sube (marea), rompe un poco más arriba, vuelve y se retira. */
+/* Entra desde la esquina, llega cerca del centro, retrocede un poco, vuelve y se retira. */
 @keyframes shore-tide {
-  0% { transform: translateY(100%); }
-  38% { transform: translateY(6%); }
-  52% { transform: translateY(0); }
-  70% { transform: translateY(14%); }
-  100% { transform: translateY(100%); }
+  0% { transform: rotate(-28deg) translateY(70vmax); opacity: 0; }
+  12% { opacity: 1; }
+  45% { transform: rotate(-28deg) translateY(14vmax); }
+  60% { transform: rotate(-28deg) translateY(20vmax); }
+  72% { transform: rotate(-28deg) translateY(16vmax); opacity: 1; }
+  100% { transform: rotate(-28deg) translateY(70vmax); opacity: 0; }
 }
-@keyframes sand-in { 0%, 30% { opacity: 0; } 55% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes shore-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .shore { display: none; } }
