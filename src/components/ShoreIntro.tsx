@@ -10,7 +10,7 @@ function band(y: number, amplitude: number) {
   return `${d} L2880 400 L0 400 Z`;
 }
 
-/** Las bandas del logo, de adelante (la que llega primero) hacia atrás: cian, magenta, amarillo y negro. */
+/** Las bandas, de adelante (la que llega primero) hacia atrás, cada una un poco más oscura. */
 const BANDS = [
   { cls: "c", d: band(24, 18) },
   { cls: "m", d: band(110, 18) },
@@ -19,8 +19,8 @@ const BANDS = [
 ];
 
 /**
- * Orilla de entrada: las bandas de olas del logo, en diagonal, llegan desde la esquina,
- * cubren casi toda la pantalla y se retiran. Va detrás del contenido y no bloquea clics.
+ * Orilla de entrada: bandas de olas en tonos neutros, en diagonal, llegan desde la esquina,
+ * cubren casi toda la pantalla y se van. Va detrás del contenido y no bloquea clics.
  * Se ve al entrar o recargar el dashboard. Con «reducir movimiento» no aparece.
  */
 export function ShoreIntro() {

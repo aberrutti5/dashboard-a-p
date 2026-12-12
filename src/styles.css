@@ -311,41 +311,33 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .reconnect .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .theme-select { width: auto; padding: 3px 6px; font-size: .82rem; }
 
-/* Orilla de entrada (ShoreIntro): las bandas del logo en diagonal, detrás del contenido.
-   Cada banda es su color mezclado con el fondo, así el contenido se sigue leyendo. */
+/* Orilla de entrada (ShoreIntro): bandas de olas en diagonal, en tonos neutros, detrás del contenido.
+   Cada banda es la tinta mezclada con el fondo, así el contenido se sigue leyendo. */
 .shore { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; --mix: 26%; }
-:root[data-theme="dark"] .shore { --mix: 20%; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) .shore { --mix: 20%; } }
+:root[data-theme="dark"] .shore { --mix: 32%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .shore { --mix: 32%; } }
 /* Banda girada: su borde superior es la orilla y se mueve en perpendicular a la diagonal. */
 .shore-tide {
   position: absolute; left: -70vmax; right: -70vmax; top: 50%; height: 170vmax;
   transform-origin: 50% 0; transform: rotate(-28deg) translateY(95vmax);
   animation: shore-tide 4.6s cubic-bezier(.45, .05, .25, 1) forwards;
   /* Debajo de las bandas sigue el negro del logo. */
-  background: linear-gradient(to bottom, transparent 0 calc(48vmax - 2px), color-mix(in srgb, var(--key) calc(var(--mix) * .6), var(--bg)) calc(48vmax - 2px));
+  background: linear-gradient(to bottom, transparent 0 calc(48vmax - 2px), color-mix(in srgb, var(--ink) calc(var(--mix) * .7), var(--bg)) calc(48vmax - 2px));
 }
 .shore-bands { position: absolute; left: 0; top: 0; width: 200%; height: 48vmax; overflow: visible; animation: wave-drift 12s linear infinite; }
-.shore-bands .c { fill: color-mix(in srgb, var(--cyan) var(--mix), var(--bg)); }
-.shore-bands .m { fill: color-mix(in srgb, var(--magenta) var(--mix), var(--bg)); }
-.shore-bands .y { fill: color-mix(in srgb, var(--yellow) calc(var(--mix) * 1.4), var(--bg)); }
-.shore-bands .k { fill: color-mix(in srgb, var(--key) calc(var(--mix) * .6), var(--bg)); }
-.shore-bands .edge { fill: none; stroke: var(--cyan); stroke-width: 2; opacity: .8; vector-effect: non-scaling-stroke; }
+.shore-bands .c { fill: color-mix(in srgb, var(--ink) calc(var(--mix) * .25), var(--bg)); }
+.shore-bands .m { fill: color-mix(in srgb, var(--ink) calc(var(--mix) * .4), var(--bg)); }
+.shore-bands .y { fill: color-mix(in srgb, var(--ink) calc(var(--mix) * .55), var(--bg)); }
+.shore-bands .k { fill: color-mix(in srgb, var(--ink) calc(var(--mix) * .7), var(--bg)); }
+.shore-bands .edge { fill: none; stroke: var(--ink); stroke-width: 1.5; opacity: .35; vector-effect: non-scaling-stroke; }
 @keyframes wave-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-/* Llega desde la esquina, cubre casi toda la pantalla, retrocede un poco, vuelve a empujar y se va. */
+/* Llega desde la esquina, cubre casi toda la pantalla, se queda un instante y se va. */
 @keyframes shore-tide {
   0% { transform: rotate(-28deg) translateY(95vmax); }
-  42% { transform: rotate(-28deg) translateY(-34vmax); }
-  54% { transform: rotate(-28deg) translateY(-26vmax); }
-  64% { transform: rotate(-28deg) translateY(-31vmax); }
+  46%, 56% { transform: rotate(-28deg) translateY(-32vmax); }
   100% { transform: rotate(-28deg) translateY(110vmax); }
 }
 @media (prefers-reduced-motion: reduce) { .shore { display: none; } }
-
-/* Franja con los colores del logo arriba de todo. */
-.layout::before {
-  content: ""; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30; pointer-events: none;
-  background: linear-gradient(90deg, var(--cyan) 0 25%, var(--magenta) 25% 50%, var(--yellow) 50% 75%, var(--key) 75%);
-}
 
 /* Imágenes de Drive en los contextos (DriveImage). */
 .drive-image { display: block; margin-top: 8px; width: fit-content; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #fff; }

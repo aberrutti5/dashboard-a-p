@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.6.1 — 12/12/2026
+
+- Se saca la franja de colores de arriba.
+- La orilla de entrada solo llega, se queda un instante y se va (sin ir y volver), y pasa a tonos neutros en vez de los colores del logo.
+
 ## 1.6 — 12/12/2026
 
 - Imágenes en los contextos: si una entrada con fecha lleva una imagen de Drive (`![texto](link de Drive)`, en la misma línea o en la siguiente), se ve en «Lo último de los contextos» y en la página del contexto. Se cargan por el servidor, porque son privadas. Un clic abre la imagen en Drive.
