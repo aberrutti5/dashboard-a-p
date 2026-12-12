@@ -95,6 +95,9 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
   throw new Error(`Demo: ${method} ${path} no implementado`);
 }
 
+/** Fecha dd/mm/aaaa de hace n días, para que la demo tenga novedades de hoy y de ayer. */
+const day = (n: number) => new Date(now - n * 86_400_000).toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit", year: "numeric" });
+
 const DEMO_CONTEXT = `# Proyecto: venta de páginas web — contexto
 
 ## 6. Decisiones tomadas
@@ -104,6 +107,8 @@ const DEMO_CONTEXT = `# Proyecto: venta de páginas web — contexto
 | 09/12/2026 | Se abre como proyecto separado | Agustín |
 | 10/12/2026 | Precios aprobados: USD 350 de base como pago único | Francisco |
 | 10/12/2026 | «Iniciar contacto» abre una ventana sobre el presupuesto | Francisco |
+| ${day(1)} | Se suma la pregunta frecuente «¿La página web es mía?» | Francisco |
+| ${day(0)} | El cotizador muestra cinco etapas fijas en la barra de avance | Agustín |
 
 ## 7. Pendientes y próximos pasos
 

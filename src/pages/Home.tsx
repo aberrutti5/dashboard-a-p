@@ -1,11 +1,11 @@
+import ContextFeed from "../components/ContextFeed";
 import DriveError from "../components/DriveError";
 import { Link } from "react-router-dom";
 import { useMe } from "../App";
 import { useResource } from "../api";
 import { DRIVE, FORM_URL, LINKS, folderUrl } from "../config";
-import { useContexts, type ProjectContext } from "../contexts";
+import { useContexts } from "../contexts";
 import { useAsync, useDrive, type DriveFile } from "../drive";
-import { latestEntries, plain } from "../markdown";
 import { ago, shortDate } from "../format";
 import { personName, PRIORITY, type Lead, type Project, type Task } from "../types";
 
@@ -65,10 +65,7 @@ export default function Home() {
         </section>
       </div>
 
-      <h2 className="section-title">Lo último de los contextos</h2>
-      <div className="grid-2">
-        <ContextSummaries />
-      </div>
+      <ContextFeed projects={projects.data ?? null} />
 
       <div className="grid-2">
         <section className="card">
@@ -103,51 +100,6 @@ function Stat({ to, value, label, accent }: { to: string; value: number; label: 
       <strong>{value}</strong>
       <span>{label}</span>
     </Link>
-  );
-}
-
-function ContextSummaries() {
-  const { data, loading, error } = useContexts();
-  if (loading) return <section className="card muted">Leyendo Drive…</section>;
-  if (error) return <section className="card"><DriveError error={error} /></section>;
-  if (!data?.length) return <section className="card muted">No hay ningún CONTEXTO-….md en «ideas».</section>;
-  return <>{data.map((c) => <ContextSummary key={c.key} ctx={c} />)}</>;
-}
-
-function ContextSummary({ ctx }: { ctx: ProjectContext }) {
-  const drive = useDrive();
-  const state = useAsync(async () => ({ decisions: latestEntries(await drive.text(ctx.fileId), 4) }), [ctx.fileId, drive]);
-
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2>{ctx.label}</h2>
-        <Link to={`/contexto/${ctx.key}`}>Leer completo</Link>
-      </div>
-      {state.loading && <p className="muted">Leyendo Drive…</p>}
-      <DriveError error={state.error} />
-      {state.data && (
-        <>
-          <p className="muted small">
-            Actualizado {ago(ctx.modifiedTime)}
-            {ctx.lastModifiedBy && ` por ${ctx.lastModifiedBy}`}
-          </p>
-          {ctx.duplicates && <p className="alert">Hay más de un {ctx.name} en Drive: se muestra el más reciente.</p>}
-          {state.data.decisions.length ? (
-            <ul className="decisions">
-              {state.data.decisions.map((d, i) => (
-                <li key={i}>
-                  <span className="muted small">{d.date}{d.who && ` · ${d.who}`}{d.section && ` · ${plain(d.section)}`}</span>
-                  <p>{plain(d.decision)}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">No encontré entradas con fecha.</p>
-          )}
-        </>
-      )}
-    </section>
   );
 }
 

@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.4 — 12/12/2026
+
+- «Lo último de los contextos» en Inicio, más vistoso: cada proyecto tiene una tarjeta con su color, una línea de tiempo con las 5 entradas más nuevas («Hoy», «Ayer», «Hace 3 días»), quién la hizo y de qué sección es. Las tarjetas y las entradas entran animadas.
+- Lo que cambió desde tu última visita aparece con la marca «Nuevo» (se recuerda en cada navegador). Con «reducir movimiento» activado en el sistema, no hay animaciones.
+
 ## 1.3 — 12/12/2026
 
 - Modo claro u oscuro: selector abajo en el menú (Automático, Claro, Oscuro). Automático sigue al sistema. La elección se guarda en cada navegador.
