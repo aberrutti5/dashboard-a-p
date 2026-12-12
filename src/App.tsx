@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useResource } from "./api";
 import { useAuth } from "./auth";
+import { ShoreIntro } from "./components/ShoreIntro";
 import { DEMO } from "./config";
 import { ContextsProvider, useContexts } from "./contexts";
 import ContextPage from "./pages/Context";
@@ -18,8 +19,13 @@ export const useMe = () => useContext(MeContext)!;
 
 export default function App() {
   const { token } = useAuth();
-  if (!token) return <Login />;
-  return <Shell />;
+  return (
+    <>
+      {/* Olas al entrar: al cargar la página y de nuevo al iniciar sesión. */}
+      <ShoreIntro key={token ? "dentro" : "login"} />
+      {token ? <Shell /> : <Login />}
+    </>
+  );
 }
 
 function Shell() {

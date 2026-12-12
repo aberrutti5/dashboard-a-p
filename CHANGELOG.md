@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.5 — 12/12/2026
+
+- Olas de entrada: al entrar o recargar el dashboard (y al iniciar sesión), unas olas suben desde abajo por detrás del contenido, rompen en la orilla y se retiran en unos 4 segundos. No tapan nada ni bloquean clics. Con «reducir movimiento» activado en el sistema no aparecen.
+
 ## 1.4.2 — 12/12/2026
 
 - Arreglo: en las tarjetas de tareas, «Sin asignar» (y los nombres) se partían en dos líneas y quedaban desalineados con el punto de prioridad. La línea de tiempo de los contextos usaba la misma clase para sus círculos; ahora tiene la suya.
