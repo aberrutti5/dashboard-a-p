@@ -110,6 +110,11 @@ const DEMO_CONTEXT = `# Proyecto: venta de páginas web — contexto
 | ${day(1)} | Se suma la pregunta frecuente «¿La página web es mía?» | Francisco |
 | ${day(0)} | El cotizador muestra cinco etapas fijas en la barra de avance | Agustín |
 
+## 12. Nombre de la marca
+
+- **Logo propuesto (12/12/2026, Agustín):** primera versión del logo de Estudio Orilla, hecha con Flow.
+  ![Logo Estudio Orilla v1](https://drive.google.com/file/d/demo-logo-0001/view)
+
 ## 7. Pendientes y próximos pasos
 
 1. Decidir el número de WhatsApp.
@@ -131,4 +136,11 @@ export function demoDrive({ file, name, contexts }: { file?: string; name?: stri
     { id: "c4", name: "ragdoll-bowling", mimeType: "application/vnd.google-apps.folder", modifiedTime: iso(40), webViewLink: "#" },
   ];
   return { files: name ? files.filter((f) => f.name === name) : files };
+}
+
+/** Logo de ejemplo para el modo demo (bandas de olas en los colores del logo). */
+export function demoImage(): string {
+  const band = (y: number, c: string) => `<path d="M0 ${y} q25 -14 50 0 t50 0 t50 0 t50 0 V200 H0 Z" fill="${c}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#fff"/>${band(40, "#00AEEF")}${band(80, "#EC008C")}${band(120, "#FFF200")}${band(160, "#1A1A1A")}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

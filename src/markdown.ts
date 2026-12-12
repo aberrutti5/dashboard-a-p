@@ -6,7 +6,13 @@ export function renderMarkdown(md: string): string {
   const html = marked.parse(md, { async: false, gfm: true }) as string;
   const clean = DOMPurify.sanitize(html);
   // Los enlaces se abren en otra pestaña.
-  return clean.replace(/<a href=/g, '<a target="_blank" rel="noopener noreferrer" href=');
+  return clean
+    .replace(/<a href=/g, '<a target="_blank" rel="noopener noreferrer" href=')
+    // Las imágenes de Drive no se pueden mostrar directo (son privadas): la página las carga por el servidor.
+    .replace(/<img([^>]*?)src="([^"]+)"/g, (all, before: string, src: string) => {
+      const id = driveFileId(src);
+      return id ? `<img${before}data-drive-image="${id}"` : all;
+    });
 }
 
 export type Section = { level: number; title: string; body: string };
@@ -69,7 +75,27 @@ export function latestDecisions(md: string, count = 5) {
   return items.slice(-count).reverse();
 }
 
-export type Entry = { date: string; decision: string; who: string; section: string };
+export type Entry = {
+  date: string;
+  decision: string;
+  who: string;
+  section: string;
+  /** Imagen de Drive que acompaña la entrada (por ejemplo, un logo): `![texto](link de Drive)`. */
+  image?: { id: string; alt: string };
+};
+
+const IMAGE = /!\[([^\]]*)\]\(([^)\s]+)\)/;
+
+/** Id de un archivo de Drive a partir de su link (…/file/d/ID/… o …?id=ID). */
+export function driveFileId(url: string): string | null {
+  return url.match(/\/d\/([A-Za-z0-9_-]{10,})/)?.[1] ?? url.match(/[?&]id=([A-Za-z0-9_-]{10,})/)?.[1] ?? null;
+}
+
+function imageIn(text: string): Entry["image"] {
+  const m = text.match(IMAGE);
+  const id = m && driveFileId(m[2]);
+  return id ? { id, alt: m[1] } : undefined;
+}
 
 const DATE = /\b(\d{2})\/(\d{2})\/(\d{4})\b/;
 const sortKey = (date: string) => date.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3$2$1");
@@ -83,6 +109,7 @@ export function latestEntries(md: string, count = 4, today = new Date()): Entry[
   const found: (Entry & { i: number })[] = [];
   let section = "";
   let inCode = false;
+  let lastLine = -2;
   md.split(/\r?\n/).forEach((line, i) => {
     if (line.startsWith("```")) inCode = !inCode;
     if (inCode) return;
@@ -92,6 +119,13 @@ export function latestEntries(md: string, count = 4, today = new Date()): Entry[
       return;
     }
     const t = line.trim();
+    // Una imagen sola en la línea siguiente a una entrada es parte de esa entrada.
+    if (i === lastLine + 1 && IMAGE.test(t) && t.replace(IMAGE, "").trim() === "") {
+      const last = found[found.length - 1];
+      if (last && !last.image) last.image = imageIn(t);
+      lastLine = i;
+      return;
+    }
     let entry: Entry | null = null;
     if (t.startsWith("|")) {
       const [date, decision, who] = t.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
@@ -100,16 +134,25 @@ export function latestEntries(md: string, count = 4, today = new Date()): Entry[
       const date = t.match(DATE)?.[0];
       if (date) {
         // «(11/12/2026, Francisco)» o «08/12/2026:» al principio.
-        const who = t.match(new RegExp(`${date},\\s*([A-ZÁÉÍÓÚÑ][\\wáéíóúñ]+)`))?.[1] ?? "";
+        // «(11/12/2026, Francisco)» o «(Agustín, 12/12/2026)».
+        const who =
+          t.match(new RegExp(`${date},\\s*([A-ZÁÉÍÓÚÑ][\\wáéíóúñ]+)`))?.[1] ??
+          t.match(new RegExp(`\\(([A-ZÁÉÍÓÚÑ][\\wáéíóúñ]+),\\s*${date}\\)`))?.[1] ??
+          "";
         const decision = t
+          .replace(new RegExp(IMAGE.source, "g"), "")
           .replace(/^[-*]\s+/, "")
           .replace(new RegExp(`\\s*\\(${date}(,[^)]*)?\\)`), "")
+          .replace(new RegExp(`\\s*\\([^()]*,\\s*${date}\\)`), "")
           .replace(new RegExp(`(\\*\\*)?${date}:?\\s*`), "$1");
-        entry = { date, decision, who, section };
+        entry = { date, decision: decision.trim(), who, section, image: imageIn(t) };
       }
     }
     // Las fechas futuras son plazos, no novedades.
-    if (entry && sortKey(entry.date) <= limit) found.push({ ...entry, i });
+    if (entry && sortKey(entry.date) <= limit) {
+      found.push({ ...entry, i });
+      lastLine = i;
+    }
   });
   return found
     .sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)) || b.i - a.i)
@@ -120,6 +163,7 @@ export function latestEntries(md: string, count = 4, today = new Date()): Entry[
 /** Texto plano sin marcas de markdown, para resúmenes cortos. */
 export function plain(md: string): string {
   return md
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/[*_`]/g, "")
     .replace(/«|»/g, "\"");

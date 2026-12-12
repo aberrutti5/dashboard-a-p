@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import DriveError from "./DriveError";
+import DriveImage from "./DriveImage";
 import { useContexts, type ProjectContext } from "../contexts";
 import { useAsync, useDrive } from "../drive";
 import { latestEntries, plain, type Entry } from "../markdown";
@@ -76,6 +77,7 @@ function ContextCard({ ctx, index, color }: { ctx: ProjectContext; index: number
                       {isNew && <span className="tl-new">Nuevo</span>}
                     </div>
                     <p>{plain(d.decision)}</p>
+                    {d.image && <DriveImage id={d.image.id} alt={d.image.alt || "Imagen"} className="tl-image" />}
                   </li>
                 );
               })}

@@ -6,6 +6,13 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.6 — 12/12/2026
+
+- Imágenes en los contextos: si una entrada con fecha lleva una imagen de Drive (`![texto](link de Drive)`, en la misma línea o en la siguiente), se ve en «Lo último de los contextos» y en la página del contexto. Se cargan por el servidor, porque son privadas. Un clic abre la imagen en Drive.
+- Colores tomados del logo de Estudio Orilla (cian, magenta, amarillo y negro): botones y marca en negro (en oscuro, cian), enlaces en cian, «Nuevo» y el punto «en vivo» en magenta, una franja con los cuatro colores arriba y el ícono de la pestaña con las olas del logo.
+- La orilla de entrada ahora son las bandas del logo en diagonal: llegan desde la esquina, cubren casi toda la pantalla y se retiran.
+- Arreglo: en las entradas escritas «(Agustín, 12/12/2026)», con el nombre antes de la fecha, ahora se reconoce quién lo escribió.
+
 ## 1.5.1 — 12/12/2026
 
 - La animación de entrada pasa a ser minimalista y en diagonal: una línea fina de orilla, dos más tenues detrás y un velo de agua muy suave, que entran desde la esquina, llegan cerca del centro y se retiran.

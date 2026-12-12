@@ -1,5 +1,5 @@
 import DriveError from "../components/DriveError";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { folderUrl } from "../config";
 import { useContexts } from "../contexts";
@@ -23,6 +23,22 @@ export default function ContextPage() {
     let i = 0;
     return renderMarkdown(state.data.md).replace(/<h2>/g, () => `<h2 id="s-${i++}">`);
   }, [state.data]);
+
+  // Las imágenes de Drive llegan marcadas con data-drive-image: se cargan por el servidor.
+  const doc = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const urls: string[] = [];
+    doc.current?.querySelectorAll<HTMLImageElement>("img[data-drive-image]").forEach((img) => {
+      drive.image(img.dataset.driveImage!).then(
+        (u) => {
+          urls.push(u);
+          img.src = u;
+        },
+        () => img.remove()
+      );
+    });
+    return () => urls.forEach((u) => u.startsWith("blob:") && URL.revokeObjectURL(u));
+  }, [html, drive]);
 
   if (contexts.loading) return <div className="page muted">Leyendo Drive…</div>;
   if (contexts.error) return <div className="page"><DriveError error={contexts.error} /></div>;
@@ -54,7 +70,7 @@ export default function ContextPage() {
               <a key={i} href={`#s-${i}`}>{s.title}</a>
             ))}
           </nav>
-          <article className="card doc" dangerouslySetInnerHTML={{ __html: html }} />
+          <article ref={doc} className="card doc" dangerouslySetInnerHTML={{ __html: html }} />
         </div>
       )}
     </div>

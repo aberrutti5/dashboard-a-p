@@ -4,9 +4,12 @@
   --ink: #16202a;
   --muted: #5d6b78;
   --line: #e1e6eb;
-  --brand: #173f5f;
+  --brand: #1a1a1a;
   --brand-ink: #ffffff;
-  --accent: #0b7a85;
+  --accent: #0087bd;
+  /* Colores del logo (Estudio Orilla): cian, magenta, amarillo y negro. */
+  --cyan: #00aeef; --magenta: #ec008c; --yellow: #fff200; --key: #1a1a1a;
+  --pop: #d1007c;
   --warn: #9a5b00;
   --warn-bg: #fff4e0;
   --danger: #b3261e;
@@ -24,14 +27,14 @@
 :root { color-scheme: light; }
 :root[data-theme="dark"] {
   --bg: #0f151b; --surface: #17212a; --ink: #e6edf3; --muted: #93a2b0; --line: #26333f;
-  --brand: #4f8fc0; --accent: #3fb6c1; --warn: #f0b45a; --warn-bg: #3a2a10; --danger: #ff8a80; --danger-bg: #3a1714; --ok: #6ad08c;
+  --brand: #00aeef; --brand-ink: #0b1218; --accent: #3cc4f5; --pop: #ff4fb0; --key: #e6edf3; --warn: #f0b45a; --warn-bg: #3a2a10; --danger: #ff8a80; --danger-bg: #3a1714; --ok: #6ad08c;
   --shadow: none;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --bg: #0f151b; --surface: #17212a; --ink: #e6edf3; --muted: #93a2b0; --line: #26333f;
-    --brand: #4f8fc0; --accent: #3fb6c1; --warn: #f0b45a; --warn-bg: #3a2a10; --danger: #ff8a80; --danger-bg: #3a1714; --ok: #6ad08c;
+    --brand: #00aeef; --brand-ink: #0b1218; --accent: #3cc4f5; --pop: #ff4fb0; --key: #e6edf3; --warn: #f0b45a; --warn-bg: #3a2a10; --danger: #ff8a80; --danger-bg: #3a1714; --ok: #6ad08c;
     --shadow: none;
     color-scheme: dark;
   }
@@ -84,7 +87,8 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 
 /* Login */
 .login { max-width: 380px; text-align: center; display: grid; gap: 12px; justify-items: center; padding: 32px; }
-.logo { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--brand); color: var(--brand-ink); font-weight: 700; font-size: .85rem; }
+.logo { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: #1a1a1a; color: #fff; font-weight: 700; font-size: .85rem; position: relative; overflow: hidden; }
+.logo::after { content: ""; position: absolute; inset: auto 0 0 0; height: 4px; background: linear-gradient(90deg, var(--cyan) 0 33.3%, var(--magenta) 33.3% 66.6%, var(--yellow) 66.6%); }
 .logo.big { width: 52px; height: 52px; font-size: 1.1rem; border-radius: 14px; }
 
 /* Layout */
@@ -134,8 +138,8 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .feed { display: grid; gap: 12px; margin-top: 8px; }
 .feed-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .feed-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
-.live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); position: relative; flex: none; }
-.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: live-ping 2s cubic-bezier(0, 0, .2, 1) infinite; }
+.live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pop); position: relative; flex: none; }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--pop); animation: live-ping 2s cubic-bezier(0, 0, .2, 1) infinite; }
 .feed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px; align-items: start; }
 
 .ctx-card {
@@ -182,11 +186,11 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .tl-section { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--c) 12%, transparent); color: color-mix(in srgb, var(--c) 70%, var(--ink)); }
 .tl-new {
   padding: 1px 8px; border-radius: 999px; font-weight: 700; color: #fff; letter-spacing: .02em;
-  background: linear-gradient(90deg, var(--ok), color-mix(in srgb, var(--ok) 60%, #fff), var(--ok)); background-size: 200% 100%;
+  background: linear-gradient(90deg, var(--pop), color-mix(in srgb, var(--pop) 60%, #fff), var(--pop)); background-size: 200% 100%;
   animation: shimmer 2.4s linear infinite;
 }
 .timeline li.is-new p { font-weight: 500; }
-.timeline li.is-new .tl-node { border-color: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); animation: node-pop .4s cubic-bezier(.3, 1.6, .5, 1) both, glow 2s ease-out 1s infinite; }
+.timeline li.is-new .tl-node { border-color: var(--pop); box-shadow: 0 0 0 0 color-mix(in srgb, var(--pop) 50%, transparent); animation: node-pop .4s cubic-bezier(.3, 1.6, .5, 1) both, glow 2s ease-out 1s infinite; }
 
 .skeleton { display: grid; gap: 12px; }
 .skeleton span { height: 38px; border-radius: 8px; background: linear-gradient(90deg, var(--line), color-mix(in srgb, var(--line) 40%, var(--surface)), var(--line)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
@@ -198,7 +202,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 @keyframes entry-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 @keyframes node-pop { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-@keyframes glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pop) 50%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
 
 @media (prefers-reduced-motion: reduce) {
   .live-dot::after, .ctx-card, .ctx-band, .timeline::before, .timeline li, .tl-node, .tl-new, .skeleton span, .timeline li.is-new .tl-node { animation: none !important; }
@@ -307,30 +311,46 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .reconnect .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .theme-select { width: auto; padding: 3px 6px; font-size: .82rem; }
 
-/* Orilla de entrada (ShoreIntro): minimalista y en diagonal, detrás del contenido. */
-.shore { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
-/* Banda girada: su borde superior es la orilla. Se mueve en perpendicular a la diagonal. */
+/* Orilla de entrada (ShoreIntro): las bandas del logo en diagonal, detrás del contenido.
+   Cada banda es su color mezclado con el fondo, así el contenido se sigue leyendo. */
+.shore { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; --mix: 26%; }
+:root[data-theme="dark"] .shore { --mix: 20%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .shore { --mix: 20%; } }
+/* Banda girada: su borde superior es la orilla y se mueve en perpendicular a la diagonal. */
 .shore-tide {
-  position: absolute; left: -60vmax; right: -60vmax; top: 50%; height: 60vmax;
-  transform-origin: 50% 0; transform: rotate(-28deg) translateY(70vmax);
-  animation: shore-tide 4.2s cubic-bezier(.45, .05, .25, 1) forwards;
+  position: absolute; left: -70vmax; right: -70vmax; top: 50%; height: 170vmax;
+  transform-origin: 50% 0; transform: rotate(-28deg) translateY(95vmax);
+  animation: shore-tide 4.6s cubic-bezier(.45, .05, .25, 1) forwards;
+  /* Debajo de las bandas sigue el negro del logo. */
+  background: linear-gradient(to bottom, transparent 0 calc(48vmax - 2px), color-mix(in srgb, var(--key) calc(var(--mix) * .6), var(--bg)) calc(48vmax - 2px));
 }
-.shore-lines { position: absolute; left: 0; top: 0; width: 200%; height: 28vmax; overflow: visible; animation: wave-drift 14s linear infinite; }
-.shore-lines path { fill: none; stroke: var(--accent); vector-effect: non-scaling-stroke; }
-.shore-lines .l1 { stroke-width: 1.5; opacity: .7; }
-.shore-lines .l2 { stroke-width: 1; opacity: .35; }
-.shore-lines .l3 { stroke-width: 1; opacity: .14; }
-.shore-lines .water { stroke: none; fill: color-mix(in srgb, var(--accent) 6%, transparent); }
-/* El velo sigue por debajo de las líneas y se desvanece. */
-.shore-tide::after { content: ""; position: absolute; left: 0; right: 0; top: calc(28vmax - 1px); bottom: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%); }
+.shore-bands { position: absolute; left: 0; top: 0; width: 200%; height: 48vmax; overflow: visible; animation: wave-drift 12s linear infinite; }
+.shore-bands .c { fill: color-mix(in srgb, var(--cyan) var(--mix), var(--bg)); }
+.shore-bands .m { fill: color-mix(in srgb, var(--magenta) var(--mix), var(--bg)); }
+.shore-bands .y { fill: color-mix(in srgb, var(--yellow) calc(var(--mix) * 1.4), var(--bg)); }
+.shore-bands .k { fill: color-mix(in srgb, var(--key) calc(var(--mix) * .6), var(--bg)); }
+.shore-bands .edge { fill: none; stroke: var(--cyan); stroke-width: 2; opacity: .8; vector-effect: non-scaling-stroke; }
 @keyframes wave-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-/* Entra desde la esquina, llega cerca del centro, retrocede un poco, vuelve y se retira. */
+/* Llega desde la esquina, cubre casi toda la pantalla, retrocede un poco, vuelve a empujar y se va. */
 @keyframes shore-tide {
-  0% { transform: rotate(-28deg) translateY(70vmax); opacity: 0; }
-  12% { opacity: 1; }
-  45% { transform: rotate(-28deg) translateY(14vmax); }
-  60% { transform: rotate(-28deg) translateY(20vmax); }
-  72% { transform: rotate(-28deg) translateY(16vmax); opacity: 1; }
-  100% { transform: rotate(-28deg) translateY(70vmax); opacity: 0; }
+  0% { transform: rotate(-28deg) translateY(95vmax); }
+  42% { transform: rotate(-28deg) translateY(-34vmax); }
+  54% { transform: rotate(-28deg) translateY(-26vmax); }
+  64% { transform: rotate(-28deg) translateY(-31vmax); }
+  100% { transform: rotate(-28deg) translateY(110vmax); }
 }
 @media (prefers-reduced-motion: reduce) { .shore { display: none; } }
+
+/* Franja con los colores del logo arriba de todo. */
+.layout::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30; pointer-events: none;
+  background: linear-gradient(90deg, var(--cyan) 0 25%, var(--magenta) 25% 50%, var(--yellow) 50% 75%, var(--key) 75%);
+}
+
+/* Imágenes de Drive en los contextos (DriveImage). */
+.drive-image { display: block; margin-top: 8px; width: fit-content; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
+.drive-image img { display: block; max-width: 100%; height: auto; }
+.tl-image img { width: 140px; height: 140px; object-fit: contain; }
+.drive-image-loading { display: block; width: 140px; height: 140px; background: linear-gradient(90deg, var(--line), color-mix(in srgb, var(--line) 40%, var(--surface)), var(--line)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.drive-image:hover { border-color: var(--accent); }
+.doc img { max-width: min(320px, 100%); height: auto; border-radius: 10px; border: 1px solid var(--line); background: #fff; }

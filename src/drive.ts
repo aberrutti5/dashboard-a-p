@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApi } from "./api";
 import { DEMO } from "./config";
 import type { ProjectContext } from "./contexts";
-import { demoDrive } from "./demo";
+import { useAuth } from "./auth";
+import { demoDrive, demoImage } from "./demo";
 import { REFRESH, useRefresh } from "./refresh";
 
 export type DriveFile = {
@@ -18,6 +19,7 @@ export type DriveFile = {
 /** Lectura de Drive a través del servidor (cuenta de servicio con permiso de Lector en «ideas»). */
 export function useDrive() {
   const api = useApi();
+  const { token } = useAuth();
 
   /** Archivos de una carpeta, del más reciente al más viejo. */
   const list = useCallback(
@@ -37,6 +39,17 @@ export function useDrive() {
     [api]
   );
 
+  /** Imagen de Drive como URL local (blob:). Quien la usa la libera con URL.revokeObjectURL. */
+  const image = useCallback(
+    async (fileId: string): Promise<string> => {
+      if (DEMO) return demoImage();
+      const r = await fetch(`/api/drive?image=${encodeURIComponent(fileId)}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `Error ${r.status}`);
+      return URL.createObjectURL(await r.blob());
+    },
+    [token]
+  );
+
   /** Proyectos con contexto: cada CONTEXTO-….md dentro de «ideas». */
   const contexts = useCallback(async (): Promise<ProjectContext[]> => {
     if (DEMO) return demoDrive({ contexts: true }) as ProjectContext[];
@@ -53,7 +66,7 @@ export function useDrive() {
   );
 
   // Mismo objeto mientras no cambie la sesión, para no recargar en cada render.
-  return useMemo(() => ({ list, text, findByName, contexts }), [list, text, findByName, contexts]);
+  return useMemo(() => ({ list, text, image, findByName, contexts }), [list, text, image, findByName, contexts]);
 }
 
 /**

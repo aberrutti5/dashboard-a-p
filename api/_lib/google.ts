@@ -47,12 +47,13 @@ async function accessToken(): Promise<string> {
 }
 
 /** GET a la API de Drive v3 con la cuenta de servicio. */
-export async function driveGet(path: string, as: "json" | "text" = "json"): Promise<unknown> {
+export async function driveGet(path: string, as: "json" | "text" | "buffer" = "json"): Promise<unknown> {
   const r = await fetch(`https://www.googleapis.com/drive/v3/${path}`, { headers: { Authorization: `Bearer ${await accessToken()}` } });
   if (r.status === 404) throw new HttpError(404, "No encontré eso en Drive (¿está dentro de la carpeta «ideas»?)");
   if (!r.ok) {
     console.error("Drive:", r.status, await r.text().catch(() => ""));
     throw new HttpError(502, `Drive respondió ${r.status}`);
   }
+  if (as === "buffer") return Buffer.from(await r.arrayBuffer());
   return as === "json" ? r.json() : r.text();
 }
