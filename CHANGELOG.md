@@ -6,6 +6,15 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.7 — 13/12/2026
+
+- Nueva sección **Prospectos**: los negocios para contactar, con embudo (por contactar → contactado → respondió → interesado → cliente) y la vista **Para hoy**, que junta los seguimientos que tocan y hasta 20 primeros mensajes ordenados por puntaje.
+- Puntaje de 0 a 100 por negocio: más reseñas, mejor nota y peor situación de la web (sin web, rota, solo redes) suben el puntaje.
+- Mensaje armado para cada negocio con plantillas editables (primer mensaje, seguimiento y envío del cotizador, en español e inglés). Se completan con el nombre, el ángulo, quien firma y el link del cotizador.
+- El botón **Abrir en WhatsApp** abre el chat con el mensaje escrito (solo celulares). También copiar y abrir Instagram, o abrir el mail. El envío lo hace la persona; al confirmarlo queda «Contactado» y el seguimiento se agenda a los 3 días. Después del seguimiento, si en 4 días no responde, aparece para descartar.
+- Cada prospecto muestra su **origen**: a mano, IA / API, importado, Google Places o cotizador, más el detalle (qué búsqueda o archivo) y quién lo cargó.
+- Carga automática por la API (`POST /api/prospects`, de a uno o hasta 200), para que una IA o un script los cargue. Saltea los repetidos (mismo link de Maps, mismo teléfono, o mismo nombre y zona). Instrucciones en `IA.md`.
+
 ## 1.6.1 — 12/12/2026
 
 - Se saca la franja de colores de arriba.

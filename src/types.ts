@@ -73,3 +73,81 @@ const NAMES: Record<string, string> = { agustin: "Agustín", pancho: "Pancho" };
 
 export const personName = (id: string | null | undefined) =>
   !id ? "Sin asignar" : NAMES[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
+
+export type ProspectStatus = "por_contactar" | "contactado" | "respondio" | "interesado" | "cliente" | "descartado";
+export type Channel = "" | "whatsapp" | "email" | "instagram" | "en_persona";
+export type WebStatus = "" | "sin_web" | "web_rota" | "solo_redes" | "link_whatsapp" | "web_floja" | "tiene_web";
+
+export type Prospect = {
+  id: number;
+  project_id: number | null;
+  name: string;
+  category: string;
+  zone: string;
+  phone: string;
+  instagram: string;
+  email: string;
+  channel: Channel;
+  angle: string;
+  message: string;
+  status: ProspectStatus;
+  assignee: string | null;
+  next_followup: string | null;
+  notes: string;
+  rating: string | number | null;
+  reviews: number | null;
+  address: string;
+  maps_url: string;
+  website: string;
+  web_status: WebStatus;
+  lang: "es" | "en";
+  contacted_at: string | null;
+  followed_up_at: string | null;
+  lead_id: number | null;
+  source: ProspectSource;
+  source_detail: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProspectSource = "manual" | "ia" | "places_api" | "importado" | "cotizador" | "otro";
+
+export const SOURCE_LABEL: Record<ProspectSource, string> = {
+  manual: "A mano",
+  ia: "IA / API",
+  places_api: "Google Places",
+  importado: "Importado",
+  cotizador: "Cotizador",
+  otro: "Otro",
+};
+
+export type TemplateKind = "primero" | "seguimiento" | "cotizador";
+export type MessageTemplate = { id: string; label: string; kind: TemplateKind; lang: "es" | "en"; text: string };
+
+export const PROSPECT_STATUS: { id: ProspectStatus; label: string }[] = [
+  { id: "por_contactar", label: "Por contactar" },
+  { id: "contactado", label: "Contactado" },
+  { id: "respondio", label: "Respondió" },
+  { id: "interesado", label: "Interesado" },
+  { id: "cliente", label: "Cliente" },
+  { id: "descartado", label: "Descartado" },
+];
+
+export const CHANNELS: { id: Channel; label: string }[] = [
+  { id: "whatsapp", label: "WhatsApp" },
+  { id: "instagram", label: "Instagram" },
+  { id: "email", label: "Email" },
+  { id: "en_persona", label: "En persona" },
+  { id: "", label: "Sin definir" },
+];
+
+export const WEB_STATUS: { id: WebStatus; label: string }[] = [
+  { id: "sin_web", label: "Sin web" },
+  { id: "web_rota", label: "Web rota" },
+  { id: "solo_redes", label: "Solo redes" },
+  { id: "link_whatsapp", label: "Solo link de WhatsApp" },
+  { id: "web_floja", label: "Web floja" },
+  { id: "tiene_web", label: "Tiene web" },
+  { id: "", label: "Sin revisar" },
+];

@@ -1,4 +1,4 @@
-# Tareas del dashboard: instrucciones para la IA
+# Dashboard: instrucciones para la IA (tareas y prospectos)
 
 Estas instrucciones son para Claude Code, Codex o cualquier IA que maneje las tareas de Agustín y Pancho en https://dashboard-a-p.vercel.app.
 
@@ -73,6 +73,44 @@ Invoke-RestMethod "$api/tasks" -Method Patch -Headers $h -ContentType "applicati
 
 Invoke-RestMethod "$api/tasks?id=12" -Method Delete -Headers $h
 ```
+
+## Prospectos (negocios para contactar)
+
+Sirve para cargar negocios automáticamente, por ejemplo después de revisar Google Maps con Claude en Chrome, desde un script o desde otra herramienta. **Nunca envíes mensajes a los negocios:** solo cargalos. El envío lo hace una persona desde el dashboard.
+
+| Qué | Pedido |
+|---|---|
+| Listar | `GET /api/prospects` (filtros: `?status=por_contactar`, `?due=1` = los que tienen contacto pendiente hoy o antes) |
+| Cargar uno | `POST /api/prospects` con JSON (al menos `name`) |
+| Cargar varios | `POST /api/prospects` con `{ "source_detail": "…", "items": [ {…}, {…} ] }` (hasta 200). Devuelve `created` y `skipped` (repetidos) |
+| Editar | `PATCH /api/prospects` con `id` y los campos a cambiar |
+| Borrar | `DELETE /api/prospects?id=12` |
+| Plantillas de mensaje | `GET /api/prospects?templates=1` |
+
+Campos: `name`, `category` (rubro), `zone`, `address`, `phone`, `instagram` (sin @), `email`, `website`, `maps_url`, `rating` (0 a 5), `reviews` (cantidad), `lang` (`es`/`en`), `notes`, y además:
+
+| Campo | Valores |
+|---|---|
+| `web_status` | `sin_web`, `web_rota`, `solo_redes` (solo Instagram/Facebook), `link_whatsapp`, `web_floja`, `tiene_web` o `""` (sin revisar) |
+| `channel` | `whatsapp` (celular, en Uruguay empieza con 09), `instagram`, `email`, `en_persona` o `""` |
+| `angle` | Una frase sobre qué le falta, en la voz de quien escribe: «Vi que Verlet tiene 4,9 estrellas en Google, pero no tiene página web.» Va en el mensaje |
+| `message` | Primer mensaje completo, solo si querés reemplazar la plantilla |
+| `source` | `ia` (por defecto con una clave de API), `manual`, `importado`, `places_api`, `cotizador` u `otro` |
+| `source_detail` | De dónde salió: herramienta y búsqueda, ej. `Claude en Chrome · peluquerías en Pocitos` |
+| `status` | `por_contactar` (por defecto), `contactado`, `respondio`, `interesado`, `cliente`, `descartado` |
+
+Los repetidos (mismo `maps_url`, mismo teléfono, o mismo nombre y zona) no se cargan. Quien carga queda en `created_by`.
+
+```bash
+curl -s -H "$AUTH" -H "Content-Type: application/json" -X POST "$API/prospects" -d '{
+  "source_detail": "Claude en Chrome · peluquerías en Pocitos",
+  "items": [
+    {"name":"Verlet","category":"Peluquería","zone":"Pocitos","phone":"098 840 034","rating":4.9,"reviews":53,
+     "web_status":"sin_web","channel":"whatsapp","angle":"Vi que Verlet tiene 4,9 estrellas en Google, pero no tiene página web."}
+  ]}'
+```
+
+Al buscar negocios: califican los activos (buenas reseñas) sin web propia que funcione. Revisá la web que figure en Maps antes de poner `web_status`. Andá al ritmo de una persona, sin sacar datos en masa.
 
 ## Cómo trabajar
 

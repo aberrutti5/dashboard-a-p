@@ -1,0 +1,244 @@
+import type { VercelRequest } from "@vercel/node";
+import { bearer, requireMember, team } from "./_lib/auth.js";
+import { query } from "./_lib/db.js";
+import { body, HttpError, intId, oneOf, route, str } from "./_lib/http.js";
+
+const STATUS = ["por_contactar", "contactado", "respondio", "interesado", "cliente", "descartado"] as const;
+const CHANNEL = ["", "whatsapp", "email", "instagram", "en_persona"] as const;
+const WEB = ["", "sin_web", "web_rota", "solo_redes", "link_whatsapp", "web_floja", "tiene_web"] as const;
+// Cómo llegó el prospecto. "ia": lo cargó una IA o un script con una clave de API (Claude en Chrome, Claude Code, Codex…).
+const SOURCES = ["manual", "ia", "places_api", "importado", "cotizador", "otro"] as const;
+const KINDS = ["primero", "seguimiento", "cotizador"] as const;
+const TEMPLATES_KEY = "prospect_templates";
+// Fecha de hoy en Uruguay (el servidor corre en UTC).
+const TODAY = `(now() at time zone 'America/Montevideo')::date`;
+
+type Template = { id: string; label: string; kind: (typeof KINDS)[number]; lang: "es" | "en"; text: string };
+
+/** Plantillas iniciales. Se usan hasta que alguien las edita desde el dashboard. */
+const DEFAULT_TEMPLATES: Template[] = [
+  {
+    id: "primero-es", label: "Primer mensaje", kind: "primero", lang: "es",
+    text: "Hola, ¿qué tal? Soy {firma}, hago páginas web para comercios de Montevideo. {angulo} Les puedo armar una página pensada para el celular, con sus servicios, fotos y botón de WhatsApp. ¿Te paso un formulario de un minuto que te da el precio?",
+  },
+  {
+    id: "seguimiento-es", label: "Seguimiento", kind: "seguimiento", lang: "es",
+    text: "Hola de nuevo, te escribo una sola vez más por si se te pasó el mensaje. Si te interesa ver el precio de una página para {negocio}, te paso el formulario. Si no, no te molesto más. ¡Gracias!",
+  },
+  {
+    id: "cotizador-es", label: "Mandar el cotizador", kind: "cotizador", lang: "es",
+    text: "¡Genial! Acá está el formulario: {link} Son unas pocas preguntas y al final ves el precio, sin dejar tus datos. Cualquier duda me escribís por acá.",
+  },
+  {
+    id: "primero-en", label: "First message", kind: "primero", lang: "en",
+    text: "Hi! I'm {firma}, I build websites for local businesses. {angulo} I can make you a mobile-friendly site with your services, photos and a WhatsApp button. Would you like a one-minute form that gives you the price?",
+  },
+  {
+    id: "seguimiento-en", label: "Follow-up", kind: "seguimiento", lang: "en",
+    text: "Hi again, just one more message in case you missed mine. If you'd like to see the price of a website for {negocio}, I'll send you the form. If not, I won't bother you again. Thanks!",
+  },
+  {
+    id: "cotizador-en", label: "Send the quote form", kind: "cotizador", lang: "en",
+    text: "Great! Here's the form: {link} It's a few questions and you'll see the price at the end, no contact details needed. Any questions, just write me here.",
+  },
+];
+
+function assignee(v: unknown): string | null {
+  if (v === null || v === "" || v === undefined) return null;
+  if (typeof v !== "string" || !team().some((m) => m.id === v)) throw new HttpError(400, "Persona no válida");
+  return v;
+}
+
+function date(v: unknown): string | null {
+  if (v === null || v === "" || v === undefined) return null;
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new HttpError(400, "Fecha no válida");
+  return v;
+}
+
+function num(v: unknown, field: string, min: number, max: number, int = false): number | null {
+  if (v === null || v === "" || v === undefined) return null;
+  const n = typeof v === "string" ? Number(v.replace(",", ".")) : v;
+  if (typeof n !== "number" || !Number.isFinite(n) || n < min || n > max || (int && !Number.isInteger(n))) {
+    throw new HttpError(400, `${field} no es válido`);
+  }
+  return n;
+}
+
+/** Campos editables: columna → cómo se valida. */
+const FIELDS: Record<string, (v: unknown) => unknown> = {
+  name: (v) => {
+    const s = str(v, 160, "Nombre");
+    if (!s) throw new HttpError(400, "El prospecto necesita un nombre");
+    return s;
+  },
+  category: (v) => str(v, 80, "Rubro"),
+  zone: (v) => str(v, 80, "Zona"),
+  phone: (v) => str(v, 40, "Teléfono"),
+  instagram: (v) => str(v, 80, "Instagram").replace(/^@/, ""),
+  email: (v) => str(v, 160, "Email"),
+  channel: (v) => oneOf(v ?? "", CHANNEL, "Canal"),
+  angle: (v) => str(v, 600, "Ángulo"),
+  message: (v) => str(v, 2000, "Mensaje"),
+  status: (v) => oneOf(v, STATUS, "Estado"),
+  assignee,
+  next_followup: date,
+  notes: (v) => str(v, 4000, "Notas"),
+  rating: (v) => num(v, "Calificación", 0, 5),
+  reviews: (v) => num(v, "Reseñas", 0, 1_000_000, true),
+  address: (v) => str(v, 200, "Dirección"),
+  maps_url: (v) => str(v, 500, "Link de Maps"),
+  website: (v) => str(v, 300, "Web"),
+  web_status: (v) => oneOf(v ?? "", WEB, "Estado de la web"),
+  lang: (v) => (v === "en" ? "en" : "es"),
+  project_id: (v) => (v ? intId(v, "Proyecto") : null),
+  source: (v) => oneOf(v, SOURCES, "Origen"),
+  source_detail: (v) => str(v, 200, "Detalle del origen"),
+};
+
+/** Origen por defecto: con clave de API es una IA o un script; desde el navegador, manual. */
+const defaultSource = (req: VercelRequest) => (bearer(req)?.startsWith("dap_") ? "ia" : "manual");
+
+async function insert(raw: Record<string, unknown>, defaults: { source: string; source_detail: string; created_by: string }) {
+  const item: Record<string, unknown> = { source: defaults.source, ...(defaults.source_detail ? { source_detail: defaults.source_detail } : {}), ...raw };
+  const cols: string[] = ["created_by"];
+  const values: unknown[] = [defaults.created_by];
+  for (const [col, check] of Object.entries(FIELDS)) {
+    if (col in item) {
+      cols.push(col);
+      values.push(check(item[col]));
+    }
+  }
+  if (!cols.includes("name")) throw new HttpError(400, "El prospecto necesita un nombre");
+  // Evita cargar dos veces el mismo negocio: mismo link de Maps, mismo teléfono, o mismo nombre y zona.
+  const val = (c: string) => (cols.includes(c) ? String(values[cols.indexOf(c)] ?? "") : "");
+  const phoneDigits = val("phone").replace(/\D/g, "");
+  const [dup] = await query(
+    `select id from prospects
+      where (lower(name) = lower($1::text) and lower(zone) = lower($2::text))
+         or ($3::text <> '' and maps_url = $3::text)
+         or (length($4::text) >= 7 and regexp_replace(phone, '\\D', '', 'g') = $4::text)
+      limit 1`,
+    [val("name"), val("zone"), val("maps_url"), phoneDigits]
+  );
+  if (dup) return null;
+  const [row] = await query(
+    `insert into prospects (${cols.join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")}) returning *`,
+    values
+  );
+  return row;
+}
+
+function templates(v: unknown): Template[] {
+  if (!Array.isArray(v) || v.length > 40) throw new HttpError(400, "Plantillas no válidas");
+  return v.map((t, i) => {
+    if (!t || typeof t !== "object") throw new HttpError(400, "Plantilla no válida");
+    const o = t as Record<string, unknown>;
+    const text = str(o.text, 2000, "Texto");
+    if (!text) throw new HttpError(400, "Una plantilla está vacía");
+    return {
+      id: str(o.id, 60, "Id") || `t${i}`,
+      label: str(o.label, 80, "Nombre") || "Plantilla",
+      kind: oneOf(o.kind, KINDS, "Tipo"),
+      lang: o.lang === "en" ? "en" : "es",
+      text,
+    };
+  });
+}
+
+export default route({
+  // ?templates=1 → plantillas de mensaje. Sin parámetros → todos los prospectos.
+  GET: async (req) => {
+    await requireMember(req);
+    if (req.query.templates) {
+      const [row] = await query<{ value: Template[] }>(`select value from settings where key = $1`, [TEMPLATES_KEY]);
+      return row?.value ?? DEFAULT_TEMPLATES;
+    }
+    const where: string[] = [];
+    const params: unknown[] = [];
+    if (typeof req.query.status === "string" && req.query.status) {
+      params.push(oneOf(req.query.status, STATUS, "Estado"));
+      where.push(`status = $${params.length}`);
+    }
+    if (req.query.due === "1") where.push(`next_followup <= ${TODAY} and status not in ('cliente', 'descartado')`);
+    return query(
+      `select * from prospects ${where.length ? `where ${where.join(" and ")}` : ""} order by updated_at desc limit 2000`,
+      params
+    );
+  },
+
+  // Uno (objeto) o varios ({ items: [...] }). Los repetidos (mismo nombre y zona) se saltean.
+  // source_detail en el cuerpo (afuera de items) vale para todos, ej. "Claude en Chrome · peluquerías en Pocitos".
+  POST: async (req) => {
+    const me = await requireMember(req);
+    const b = body(req);
+    const defaults = {
+      source: b.source === undefined ? defaultSource(req) : oneOf(b.source, SOURCES, "Origen"),
+      source_detail: str(b.source_detail, 200, "Detalle del origen"),
+      created_by: me.id,
+    };
+    if (Array.isArray(b.items)) {
+      if (b.items.length > 200) throw new HttpError(400, "Máximo 200 por vez");
+      const created = [];
+      let skipped = 0;
+      for (const item of b.items) {
+        if (!item || typeof item !== "object") throw new HttpError(400, "Prospecto no válido");
+        const row = await insert(item as Record<string, unknown>, defaults);
+        if (row) created.push(row);
+        else skipped++;
+      }
+      return { created, skipped };
+    }
+    const { source: _s, source_detail: _d, ...single } = b;
+    const row = await insert(single, defaults);
+    if (!row) throw new HttpError(409, "Ya hay un prospecto con ese nombre en esa zona");
+    return row;
+  },
+
+  // Cambia solo los campos que vienen. action: "contactado" (primer mensaje enviado) o "seguimiento" (seguimiento enviado).
+  PATCH: async (req) => {
+    await requireMember(req);
+    const b = body(req);
+    const id = intId(b.id);
+    const sets: string[] = [];
+    const params: unknown[] = [id];
+    for (const [col, check] of Object.entries(FIELDS)) {
+      // Con una acción, el estado y la fecha los decide la acción.
+      if (b.action !== undefined && (col === "status" || col === "next_followup")) continue;
+      if (col in b) {
+        params.push(check(b[col]));
+        sets.push(`${col} = $${params.length}`);
+      }
+    }
+    if (b.action === "contactado") {
+      sets.push(`status = 'contactado'`, `contacted_at = now()`, `next_followup = ${TODAY} + 3`);
+    } else if (b.action === "seguimiento") {
+      sets.push(`followed_up_at = now()`, `next_followup = ${TODAY} + 4`);
+    } else if (b.action !== undefined) {
+      throw new HttpError(400, "Acción no válida");
+    }
+    if (!sets.length) throw new HttpError(400, "No hay nada para cambiar");
+    const [row] = await query(`update prospects set ${sets.join(", ")}, updated_at = now() where id = $1 returning *`, params);
+    if (!row) throw new HttpError(404, "Prospecto no encontrado");
+    return row;
+  },
+
+  // Reemplaza las plantillas de mensaje: { templates: [...] }.
+  PUT: async (req) => {
+    const me = await requireMember(req);
+    const list = templates(body(req).templates);
+    await query(
+      `insert into settings (key, value, updated_by) values ($1, $2, $3)
+       on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+      [TEMPLATES_KEY, JSON.stringify(list), me.id]
+    );
+    return list;
+  },
+
+  DELETE: async (req) => {
+    await requireMember(req);
+    const id = intId(req.query.id);
+    const rows = await query(`delete from prospects where id = $1 returning id`, [id]);
+    if (!rows.length) throw new HttpError(404, "Prospecto no encontrado");
+    return { ok: true };
+  },
+});

@@ -80,6 +80,26 @@ create table if not exists prospects (
   updated_at   timestamptz not null default now()
 );
 
+-- Prospectos (1.7): datos de Google Maps, estado de la web, mensaje propio y fechas de contacto.
+alter table prospects add column if not exists rating         numeric(2, 1);
+alter table prospects add column if not exists reviews        integer;
+alter table prospects add column if not exists address        text not null default '';
+alter table prospects add column if not exists maps_url       text not null default '';
+alter table prospects add column if not exists website        text not null default '';
+-- '' (sin revisar), sin_web, web_rota, solo_redes, link_whatsapp, web_floja, tiene_web
+alter table prospects add column if not exists web_status     text not null default '';
+alter table prospects add column if not exists email          text not null default '';
+alter table prospects add column if not exists lang           text not null default 'es';
+-- Primer mensaje escrito a mano para este negocio. Vacío = se usa la plantilla.
+alter table prospects add column if not exists message        text not null default '';
+alter table prospects add column if not exists contacted_at   timestamptz;
+alter table prospects add column if not exists followed_up_at timestamptz;
+-- Origen: cómo llegó (manual, ia, places_api, importado, cotizador…), de qué búsqueda o herramienta, y quién lo cargó.
+alter table prospects add column if not exists source         text not null default 'manual';
+alter table prospects add column if not exists source_detail  text not null default '';
+alter table prospects add column if not exists created_by     text;
+create index if not exists prospects_status_idx on prospects (status, next_followup);
+
 -- Preparado para la próxima versión: configuración editable (ej. precios del cotizador).
 create table if not exists settings (
   key        text primary key,

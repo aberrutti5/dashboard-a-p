@@ -9,6 +9,7 @@ import ContextPage from "./pages/Context";
 import Home from "./pages/Home";
 import Leads from "./pages/Leads";
 import Login from "./pages/Login";
+import Prospects from "./pages/Prospects";
 import Settings from "./pages/Settings";
 import Tasks from "./pages/Tasks";
 import { THEMES, useTheme, type Theme } from "./theme";
@@ -66,6 +67,7 @@ function Shell() {
           <nav>
             <NavLink to="/" end>Inicio</NavLink>
             <NavLink to="/tareas">Tareas</NavLink>
+            <NavLink to="/prospectos">Prospectos</NavLink>
             <NavLink to="/respuestas">Respuestas del form</NavLink>
             <NavLink to="/ajustes">Ajustes</NavLink>
             <span className="nav-label">Contextos</span>
@@ -87,6 +89,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/tareas" element={<Tasks />} />
+            <Route path="/prospectos" element={<Prospects />} />
             <Route path="/respuestas" element={<Leads />} />
             <Route path="/contexto/:key" element={<ContextPage />} />
             <Route path="/ajustes" element={<Settings />} />

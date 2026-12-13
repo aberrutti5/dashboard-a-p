@@ -1,6 +1,6 @@
 // Datos de ejemplo para ver la interfaz sin Google ni base de datos (npm run dev → /?demo).
 // Nada de esto se usa en producción.
-import type { Lead, Project, Task } from "./types";
+import type { Lead, MessageTemplate, Project, Prospect, Task } from "./types";
 
 const now = Date.now();
 const iso = (hoursAgo: number) => new Date(now - hoursAgo * 3600_000).toISOString();
@@ -27,6 +27,28 @@ let tasks: Task[] = [
 let leads: Lead[] = [
   { id: 1, created_at: iso(1), business_name: "Bendito Peluquería", trade: "Belleza y estética", lang: "es", package_name: "Página web", total_usd: 500, needs_quote: false, included: ["Inicio y hasta cuatro bloques", "Agenda online nueva"], pending: [], answers: { Negocio: "Bendito Peluquería", Rubro: "Belleza y estética", Contenido: "Servicios, Galería", Acciones: "Reservar un turno", Reservas: "Nuevo sistema", Estructura: "Una página", Estilo: "Elegante" }, contact: null, visitor_id: "v1", source_url: "https://cotizador.example/", status: "nuevo", assignee: null, notes: "", visits: 2 },
   { id: 2, created_at: iso(26), business_name: "Kiosco Ana", trade: "Tienda", lang: "es", package_name: "Tienda online", total_usd: 950, needs_quote: true, included: ["Tienda con carrito"], pending: ["Más de 60 productos"], answers: { Negocio: "Kiosco Ana", Productos: "Más de 60" }, contact: null, visitor_id: "v2", source_url: "", status: "contactado", assignee: "pancho", notes: "Le escribimos por Instagram.", visits: 1 },
+];
+
+const prospect = (id: number, o: Partial<Prospect>): Prospect => ({
+  id, project_id: 1, name: "", category: "Peluquería", zone: "Pocitos", phone: "", instagram: "", email: "", channel: "whatsapp",
+  angle: "", message: "", status: "por_contactar", assignee: null, next_followup: null, notes: "", rating: null, reviews: null,
+  address: "", maps_url: "", website: "", web_status: "sin_web", lang: "es", contacted_at: null, followed_up_at: null, lead_id: null,
+  source: "importado", source_detail: "prospectos/peluquerias-pocitos-2026-12-10.md", created_by: "agustin",
+  created_at: iso(48), updated_at: iso(48), ...o,
+});
+const ymd = (daysFromNow: number) => new Date(now + daysFromNow * 86_400_000).toISOString().slice(0, 10);
+
+let prospects: Prospect[] = [
+  prospect(1, { name: "Verlet", phone: "098 840 034", rating: 4.9, reviews: 53, angle: "Vi que Verlet tiene 4,9 estrellas en Google, pero cuando alguien los busca no encuentra una página con sus servicios y precios." }),
+  prospect(2, { name: "Lehiner´s", phone: "094 482 455", rating: 5, reviews: 118, status: "contactado", contacted_at: iso(80), next_followup: ymd(0), angle: "Vi que Lehiner´s tiene 5 estrellas con más de 100 reseñas en Google, pero no tiene página web." }),
+  prospect(3, { name: "KADIN Peluquería", phone: "2706 8004", instagram: "kadinuruguay", channel: "instagram", rating: 4.7, reviews: 647, web_status: "solo_redes", angle: "Vi que KADIN tiene casi 650 reseñas en Google, y quien los busca ahí termina solo en Instagram." }),
+  prospect(4, { name: "Freak Estilistas", phone: "2624 3874", channel: "en_persona", rating: 4.8, reviews: 128, web_status: "web_rota", website: "freakestilistas.wixsite.com", status: "contactado", contacted_at: iso(200), followed_up_at: iso(100), next_followup: ymd(-1) }),
+  prospect(5, { name: "Café Rambla", category: "Café", zone: "Punta Carretas", phone: "099 111 222", rating: 4.6, reviews: 310, status: "interesado", source: "ia", source_detail: "Claude en Chrome · cafés en Punta Carretas", created_at: iso(5) }),
+];
+let demoTemplates: MessageTemplate[] = [
+  { id: "primero-es", label: "Primer mensaje", kind: "primero", lang: "es", text: "Hola, ¿qué tal? Soy {firma}, hago páginas web para comercios de Montevideo. {angulo} Les puedo armar una página pensada para el celular, con sus servicios, fotos y botón de WhatsApp. ¿Te paso un formulario de un minuto que te da el precio?" },
+  { id: "seguimiento-es", label: "Seguimiento", kind: "seguimiento", lang: "es", text: "Hola de nuevo, te escribo una sola vez más por si se te pasó el mensaje. Si te interesa ver el precio de una página para {negocio}, te paso el formulario. Si no, no te molesto más. ¡Gracias!" },
+  { id: "cotizador-es", label: "Mandar el cotizador", kind: "cotizador", lang: "es", text: "¡Genial! Acá está el formulario: {link} Son unas pocas preguntas y al final ves el precio." },
 ];
 
 const demoTokens: { id: number; name: string; hint: string; created_at: string; last_used_at: string | null }[] = [
@@ -82,6 +104,27 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
     if (method === "DELETE") {
       const id = Number(new URLSearchParams(qs).get("id"));
       tasks = tasks.filter((t) => t.id !== id);
+      return { ok: true };
+    }
+  }
+  if (resource === "prospects") {
+    const q = new URLSearchParams(qs);
+    if (method === "GET") return q.get("templates") ? demoTemplates : prospects;
+    if (method === "PUT") return (demoTemplates = b.templates as MessageTemplate[]);
+    if (method === "POST") {
+      const p = prospect(++nextId, { ...(b as Partial<Prospect>), source: "manual", source_detail: "", created_at: new Date().toISOString() });
+      prospects = [p, ...prospects];
+      return p;
+    }
+    if (method === "PATCH") {
+      const { action, ...changes } = b as Partial<Prospect> & { action?: string };
+      if (action === "contactado") Object.assign(changes, { status: "contactado", contacted_at: new Date().toISOString(), next_followup: ymd(3) });
+      if (action === "seguimiento") Object.assign(changes, { followed_up_at: new Date().toISOString(), next_followup: ymd(4) });
+      prospects = prospects.map((p) => (p.id === b.id ? { ...p, ...changes, updated_at: new Date().toISOString() } : p));
+      return prospects.find((p) => p.id === b.id);
+    }
+    if (method === "DELETE") {
+      prospects = prospects.filter((p) => p.id !== Number(q.get("id")));
       return { ok: true };
     }
   }
