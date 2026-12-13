@@ -87,9 +87,16 @@ export function waNumber(phone: string): string | null {
 /** Link público del boceto del negocio. */
 export const mockupUrl = (p: Prospect) => `${location.origin}/m/${p.mockup_code}`;
 
+/** Fase 2: ya tiene su boceto propio, hecho a mano. Recién ahí se le escribe. */
+export const hasBoceto = (p: Prospect) => /^https:\/\//.test(p.boceto_url ?? "");
+
+/** Comando para hacer el boceto en la compu (Claude Code, carpeta clips). */
+export const bocetoCommand = (p: Prospect) => `/boceto ${p.id} ${p.name}`;
+
 /** ¿Toca hacer algo hoy con este prospecto? */
 export function dueToday(p: Prospect, today = todayYmd()): "contactar" | "vio_boceto" | "seguimiento" | "sin_respuesta" | "recordatorio" | null {
-  if (p.status === "por_contactar") return "contactar";
+  // Sin boceto propio todavía no se le escribe (fase 1).
+  if (p.status === "por_contactar") return hasBoceto(p) ? "contactar" : null;
   // Abrió el boceto después de que le escribimos: conviene escribirle ya.
   if (p.status === "contactado" && p.mockup_last_view && (!p.contacted_at || p.mockup_last_view > p.contacted_at)) return "vio_boceto";
   if (!p.next_followup || p.next_followup.slice(0, 10) > today) return null;

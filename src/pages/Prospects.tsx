@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
 import { ago, shortDate } from "../format";
-import { buildMessage, dueToday, goodTimeToWrite, instagramLink, mockupUrl, nextKind, score, scoreDetail, suggestAngle, todayYmd, waLink, waNumber } from "../prospects";
+import { bocetoCommand, buildMessage, dueToday, hasBoceto, goodTimeToWrite, instagramLink, mockupUrl, nextKind, score, scoreDetail, suggestAngle, todayYmd, waLink, waNumber } from "../prospects";
 import {
   CHANNELS, personName, PROSPECT_STATUS, SOURCE_LABEL, WEB_STATUS,
   type Channel, type MessageTemplate, type Prospect, type ProspectStatus, type TemplateKind, type WebStatus,
 } from "../types";
 
-type View = "hoy" | ProspectStatus | "todos";
+type View = "hoy" | "fase1" | "fase2" | ProspectStatus | "todos";
 
 const DUE_LABEL = {
   contactar: "Primer mensaje",
@@ -70,7 +70,10 @@ export default function Prospects() {
     return [...followups, ...fresh];
   }, [sorted, today, perDay]);
 
-  const list = view === "hoy" ? todayList : view === "todos" ? sorted : sorted.filter((p) => p.status === view);
+  // Fase 1: calificados, todavía sin boceto. Fase 2: con su boceto hecho a mano, listos para escribirles.
+  const fase1 = sorted.filter((p) => p.status === "por_contactar" && !hasBoceto(p));
+  const fase2 = sorted.filter((p) => p.status === "por_contactar" && hasBoceto(p));
+  const list = view === "hoy" ? todayList : view === "fase1" ? fase1 : view === "fase2" ? fase2 : view === "todos" ? sorted : sorted.filter((p) => p.status === view);
   const open = all.find((p) => p.id === openId) ?? null;
   const count = (s: ProspectStatus) => all.filter((p) => p.status === s).length;
 
@@ -100,7 +103,7 @@ export default function Prospects() {
       <header className="page-head row">
         <div>
           <h1>Prospectos</h1>
-          <p className="muted">Negocios para contactar. Armás el mensaje acá, lo enviás vos con un clic y el seguimiento queda agendado.</p>
+          <p className="muted">Negocios para contactar. Fase 1: calificados, sin boceto. Fase 2: les hiciste el boceto en tu compu (<code>/boceto</code>) y ya se les puede escribir. El mensaje lo enviás vos y el seguimiento queda agendado.</p>
         </div>
         <div className="row-gap">
           <button className={`btn ${panel === "templates" ? "primary" : ""}`} onClick={() => setPanel(panel === "templates" ? "none" : "templates")}>Plantillas</button>
@@ -129,6 +132,8 @@ export default function Prospects() {
 
       <div className="segmented wrap" role="group" aria-label="Vista">
         <button className={view === "hoy" ? "on" : ""} onClick={() => setView("hoy")}>Para hoy <span className="count">{todayList.length}</span></button>
+        <button className={view === "fase1" ? "on" : ""} onClick={() => setView("fase1")} title="Calificados, todavía sin boceto propio">Fase 1 · Sin boceto <span className="count">{fase1.length}</span></button>
+        <button className={view === "fase2" ? "on" : ""} onClick={() => setView("fase2")} title="Con su boceto hecho a mano, listos para escribirles">Fase 2 · Boceto listo <span className="count">{fase2.length}</span></button>
         {PROSPECT_STATUS.map((s) => (
           <button key={s.id} className={view === s.id ? "on" : ""} onClick={() => setView(s.id)}>
             {s.label} <span className="count">{count(s.id)}</span>
@@ -151,7 +156,12 @@ export default function Prospects() {
       {prospects.data && list.length === 0 && (
         <div className="card empty-state">
           <h2>{view === "hoy" ? "No hay nada para hoy" : "No hay prospectos acá"}</h2>
-          <p className="muted">{all.length ? "Probá con otra vista." : "Agregá el primero con «Agregar»."}</p>
+          <p className="muted">
+            {!all.length ? "Agregá el primero con «Agregar»."
+              : view === "hoy" && fase1.length ? `Hay ${fase1.length} en fase 1, esperando su boceto. Hacelo en tu compu con /boceto y aparecen acá.`
+              : view === "fase2" ? "Todavía no hiciste ningún boceto. Abrí uno de la fase 1 y seguí los pasos."
+              : "Probá con otra vista."}
+          </p>
         </div>
       )}
 
@@ -187,6 +197,9 @@ export default function Prospects() {
                       {view === "hoy" && due
                         ? <span className={`status due-${due}`}>{DUE_LABEL[due]}</span>
                         : <span className={`status ps-${p.status}`}>{PROSPECT_STATUS.find((s) => s.id === p.status)?.label}</span>}
+                      {p.status === "por_contactar" && view !== "fase1" && view !== "fase2" && (
+                        <span className="muted small"> · {hasBoceto(p) ? "boceto listo" : "sin boceto"}</span>
+                      )}
                       {p.next_followup && view !== "hoy" && !["cliente", "descartado"].includes(p.status) && (
                         <span className="muted small"> · {shortDate(p.next_followup)}</span>
                       )}
@@ -269,7 +282,7 @@ function Detail({ p, templates, onSave, onUpdated, onClose, onDelete }: {
         </div>
       )}
 
-      <MockupBox p={p} />
+      <MockupBox p={p} onSave={onSave} />
       <GoogleBox p={p} onUpdated={onUpdated} />
       <BusinessInfo p={p} />
 
@@ -390,6 +403,7 @@ function Composer({ p, templates, onSave }: { p: Prospect; templates: MessageTem
           {(Object.keys(KIND_LABEL) as TemplateKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
       </div>
+      {kind === "primero" && !hasBoceto(p) && <p className="alert small">Todavía no tiene su boceto (fase 1). Hacelo antes de escribirle: el link de <code>{"{boceto}"}</code> mostraría la ficha automática.</p>}
       {kind === "seguimiento" && p.followed_up_at && <p className="alert small">Ya le mandaste el seguimiento {ago(p.followed_up_at)}. La regla es uno solo.</p>}
       {!goodTimeToWrite() && <p className="alert small">Es fuera del horario comercial. Mejor mandarlo de lunes a viernes entre 9 y 19.</p>}
       {text.length > 550 && <p className="alert small">El mensaje es largo ({text.length} caracteres). En WhatsApp rinden más 3 o 4 líneas.</p>}
@@ -599,27 +613,52 @@ function Photos({ photos }: { photos: string[] }) {
   );
 }
 
-/** Link al boceto público del negocio, con cuántas veces lo abrió. */
-function MockupBox({ p }: { p: Prospect }) {
-  const [copied, setCopied] = useState(false);
+/**
+ * Boceto del negocio. Fase 1: todavía no tiene; se hace a mano en la compu con /boceto y acá se pega el link.
+ * Fase 2: el link /m/<código> lleva a su boceto propio y cuenta cuántas veces lo abrió.
+ */
+function MockupBox({ p, onSave }: { p: Prospect; onSave: (c: Record<string, unknown>) => Promise<void> }) {
+  const [copied, setCopied] = useState<"" | "link" | "cmd">("");
   const url = mockupUrl(p);
+  const ready = hasBoceto(p);
+  const copy = async (text: string, what: "link" | "cmd") => {
+    await navigator.clipboard.writeText(text);
+    setCopied(what);
+    setTimeout(() => setCopied(""), 2000);
+  };
   return (
-    <section className="mockup-box">
+    <section className={`mockup-box ${ready ? "" : "pending"}`}>
       <div>
-        <strong>Boceto para {p.name}</strong>
-        <p className="muted small">
-          {p.mockup_views > 0 && p.mockup_last_view
-            ? `Lo abrió ${p.mockup_views === 1 ? "una vez" : `${p.mockup_views} veces`}, la última ${ago(p.mockup_last_view)}.`
-            : "Todavía no lo abrió nadie del negocio."}{" "}
-          Se arma solo con sus datos y fotos; va en el mensaje como <code>{"{boceto}"}</code>.
-        </p>
+        <strong>{ready ? `Fase 2 · Boceto listo` : "Fase 1 · Todavía sin boceto"}</strong>
+        {ready ? (
+          <p className="muted small">
+            {p.mockup_views > 0 && p.mockup_last_view
+              ? `Lo abrió ${p.mockup_views === 1 ? "una vez" : `${p.mockup_views} veces`}, la última ${ago(p.mockup_last_view)}.`
+              : "Todavía no lo abrió nadie del negocio."}{" "}
+            {p.boceto_at && <>Hecho {ago(p.boceto_at)}. </>}
+            En el mensaje va <code>{"{boceto}"}</code>, que lleva a su página y cuenta las visitas.
+          </p>
+        ) : (
+          <p className="muted small">
+            Hacelo en tu compu: en Claude Code (carpeta <code>clips</code>) escribí <code>{bocetoCommand(p)}</code>.
+            Baja sus datos y fotos, te arma un prompt propio para que lo edites, hace la página y la publica. Al terminar, el link aparece acá solo.
+          </p>
+        )}
       </div>
       <div className="row-gap">
-        <a className="btn" href={`${url}?preview=1`} target="_blank" rel="noreferrer">Ver boceto</a>
-        <button className="btn" onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
-          {copied ? "Copiado" : "Copiar link"}
-        </button>
+        {ready ? (
+          <>
+            <a className="btn" href={`${url}?preview=1`} target="_blank" rel="noreferrer">Ver boceto</a>
+            <button className="btn" onClick={() => void copy(url, "link")}>{copied === "link" ? "Copiado" : "Copiar link"}</button>
+          </>
+        ) : (
+          <>
+            <button className="btn primary" onClick={() => void copy(bocetoCommand(p), "cmd")}>{copied === "cmd" ? "Copiado" : "Copiar comando"}</button>
+            <a className="btn" href={`${url}?preview=1`} target="_blank" rel="noreferrer" title="Página armada sola con sus datos. No se manda: sirve de referencia.">Ver ficha automática</a>
+          </>
+        )}
       </div>
+      <Field label="Link del boceto propio (https://…)" value={p.boceto_url ?? ""} onSave={(v) => onSave({ boceto_url: v.trim() })} />
     </section>
   );
 }

@@ -111,6 +111,9 @@ export type Prospect = {
   mockup_code: string;
   mockup_views: number;
   mockup_last_view: string | null;
+  /** Boceto propio hecho a mano (fase 2). Vacío = fase 1, todavía sin boceto. */
+  boceto_url: string;
+  boceto_at: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

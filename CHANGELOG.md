@@ -6,6 +6,16 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.10 — 13/12/2026
+
+Prospectos en dos fases, con bocetos hechos a mano en vez de la plantilla:
+
+- **Fase 1 · Sin boceto**: calificados, con su ficha (fotos, reseñas, horarios, Maps). Todavía no se les escribe y no aparecen en «Para hoy».
+- **Fase 2 · Boceto listo**: les hiciste el boceto en tu compu, con un prompt propio para cada uno (`/boceto <id> <nombre>` en Claude Code). Recién ahí aparecen en «Para hoy».
+- Campo nuevo **Link del boceto propio** en el detalle (también por la API: `boceto_url`). Al cargarlo pasa a fase 2.
+- El link `/m/<código>` que va en el mensaje lleva al boceto propio y sigue contando cuántas veces lo abrió el negocio.
+- La página automática queda como «Ver ficha automática», solo de referencia. Si se arma el primer mensaje sin boceto, avisa.
+
 ## 1.9.1 — 13/12/2026
 
 - «Contextos» vuelve a mostrar el contexto de Páginas web: no se encontraban los archivos de contexto guardados en subcarpetas de «ideas».

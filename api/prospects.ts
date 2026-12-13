@@ -134,6 +134,12 @@ const FIELDS: Record<string, (v: unknown) => unknown> = {
   details: (v) => JSON.stringify(details(v)),
   place_id: (v) => str(v, 300, "Id de Google"),
   source_detail: (v) => str(v, 200, "Detalle del origen"),
+  // Boceto propio (fase 2): link a la página hecha a mano para este negocio. Vacío = fase 1.
+  boceto_url: (v) => {
+    const s = str(v, 500, "Link del boceto");
+    if (s && !/^https:\/\/\S+$/.test(s)) throw new HttpError(400, "El link del boceto tiene que empezar con https://");
+    return s;
+  },
 };
 
 /** Origen por defecto: con clave de API es una IA o un script; desde el navegador, manual. */
@@ -150,6 +156,10 @@ async function insert(raw: Record<string, unknown>, defaults: { source: string; 
     }
   }
   if (!cols.includes("name")) throw new HttpError(400, "El prospecto necesita un nombre");
+  if (cols.includes("boceto_url") && values[cols.indexOf("boceto_url")]) {
+    cols.push("boceto_at");
+    values.push(new Date().toISOString());
+  }
   // Evita cargar dos veces el mismo negocio: mismo link de Maps, mismo teléfono, o mismo nombre y zona.
   const val = (c: string) => (cols.includes(c) ? String(values[cols.indexOf(c)] ?? "") : "");
   const phoneDigits = val("phone").replace(/\D/g, "");
@@ -252,6 +262,8 @@ export default route({
       if (col in b) {
         params.push(check(b[col]));
         sets.push(`${col} = $${params.length}`);
+        // Fecha en que pasó a fase 2 (se mantiene si solo cambia el link; se borra si se quita).
+        if (col === "boceto_url") sets.push(`boceto_at = case when $${params.length} = '' then null else coalesce(boceto_at, now()) end`);
       }
     }
     if (b.action === "google") return completeFromGoogle(id);

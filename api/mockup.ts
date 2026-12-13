@@ -10,6 +10,7 @@ type Details = { photos?: string[]; services?: string[]; hours?: string[]; revie
 type Row = {
   id: number; name: string; category: string; zone: string; address: string; phone: string; instagram: string;
   maps_url: string; rating: string | null; reviews: number | null; details: Details; assignee: string | null; created_by: string | null;
+  boceto_url: string;
 };
 
 type Theme = {
@@ -86,6 +87,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await query(`update prospects set mockup_views = mockup_views + 1, mockup_last_view = now() where id = $1`, [p.id]);
   }
   res.setHeader("Cache-Control", "no-store");
+  // Fase 2: tiene boceto propio (hecho a mano). El link /m/<código> lleva ahí, después de contar la visita.
+  if (/^https:\/\//.test(p.boceto_url ?? "")) {
+    res.setHeader("Location", p.boceto_url);
+    return res.status(302).send("");
+  }
   res.status(200).send(render(p));
 }
 

@@ -98,6 +98,7 @@ Campos: `name`, `category` (rubro), `zone`, `address`, `phone`, `instagram` (sin
 | `source` | `ia` (por defecto con una clave de API), `manual`, `importado`, `places_api`, `cotizador` u `otro` |
 | `source_detail` | De dónde salió: herramienta y búsqueda, ej. `Claude en Chrome · peluquerías en Pocitos` |
 | `status` | `por_contactar` (por defecto), `contactado`, `respondio`, `interesado`, `cliente`, `descartado` |
+| `boceto_url` | Link `https://` al boceto propio, hecho a mano para ese negocio (fase 2). Vacío = fase 1: todavía no se le escribe. Con link, `/m/<mockup_code>` lleva ahí y cuenta las visitas. Se carga con `PATCH {"id": 12, "boceto_url": "https://…"}` |
 
 Los repetidos (mismo `maps_url`, mismo teléfono, o mismo nombre y zona) no se cargan. Quien carga queda en `created_by`.
 

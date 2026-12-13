@@ -399,6 +399,8 @@ a.btn.primary { color: var(--brand-ink); }
 .small-btn { padding: 5px 10px; font-size: .85rem; }
 .mockup-box { display: grid; gap: 8px; padding: 12px; border-radius: 10px; border: 1px dashed var(--pop); background: color-mix(in srgb, var(--pop) 5%, transparent); }
 .mockup-box p { margin: 4px 0 0; }
+.mockup-box.pending { border-color: var(--line, #ccc); background: transparent; }
+.mockup-box label { margin: 0; }
 .google-box { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .google-box .alert { width: 100%; margin: 0; }
 .business summary { cursor: pointer; font-weight: 600; }

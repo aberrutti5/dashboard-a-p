@@ -111,6 +111,11 @@ alter table prospects add column if not exists mockup_views     integer not null
 alter table prospects add column if not exists mockup_last_view timestamptz;
 create unique index if not exists prospects_mockup_idx on prospects (mockup_code);
 
+-- Prospectos (1.10): boceto propio, hecho a mano en la compu con su propio prompt (fase 2).
+-- Vacío = todavía en fase 1 (sin boceto). Con link, /m/<código> lleva a ese boceto y cuenta la visita.
+alter table prospects add column if not exists boceto_url       text not null default '';
+alter table prospects add column if not exists boceto_at        timestamptz;
+
 -- Preparado para la próxima versión: configuración editable (ej. precios del cotizador).
 create table if not exists settings (
   key        text primary key,

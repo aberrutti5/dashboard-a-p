@@ -34,7 +34,7 @@ const prospect = (id: number, o: Partial<Prospect>): Prospect => ({
   angle: "", message: "", status: "por_contactar", assignee: null, next_followup: null, notes: "", rating: null, reviews: null,
   address: "", maps_url: "", website: "", web_status: "sin_web", lang: "es", contacted_at: null, followed_up_at: null, lead_id: null,
   source: "importado", source_detail: "prospectos/peluquerias-pocitos-2026-12-10.md", created_by: "agustin",
-  details: {}, place_id: "", mockup_code: `demo${id}`, mockup_views: 0, mockup_last_view: null,
+  details: {}, place_id: "", mockup_code: `demo${id}`, mockup_views: 0, mockup_last_view: null, boceto_url: "", boceto_at: null,
   created_at: iso(48), updated_at: iso(48), ...o,
 });
 const ymd = (daysFromNow: number) => new Date(now + daysFromNow * 86_400_000).toISOString().slice(0, 10);
