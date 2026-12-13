@@ -1,6 +1,17 @@
 {
   "functions": {
-    "api/**/*.ts": { "includeFiles": "db/**" }
+    "api/**/*.ts": {
+      "includeFiles": "db/**"
+    }
   },
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/m/:code",
+      "destination": "/api/mockup?code=:code"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
 }

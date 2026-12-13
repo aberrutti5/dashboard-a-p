@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
 import { ago, shortDate } from "../format";
-import { buildMessage, dueToday, goodTimeToWrite, instagramLink, nextKind, score, scoreDetail, todayYmd, waLink, waNumber } from "../prospects";
+import { buildMessage, dueToday, goodTimeToWrite, instagramLink, mockupUrl, nextKind, score, scoreDetail, suggestAngle, todayYmd, waLink, waNumber } from "../prospects";
 import {
   CHANNELS, personName, PROSPECT_STATUS, SOURCE_LABEL, WEB_STATUS,
   type Channel, type MessageTemplate, type Prospect, type ProspectStatus, type TemplateKind, type WebStatus,
@@ -12,6 +12,7 @@ type View = "hoy" | ProspectStatus | "todos";
 
 const DUE_LABEL = {
   contactar: "Primer mensaje",
+  vio_boceto: "Abrió el boceto",
   seguimiento: "Seguimiento",
   sin_respuesta: "Sin respuesta",
   recordatorio: "Recordatorio",
@@ -58,7 +59,7 @@ export default function Prospects() {
     const order = (p: Prospect) => {
       const due = dueToday(p, today);
       // En «Para hoy» van primero los seguimientos y recordatorios, después los nuevos por puntaje.
-      return due && due !== "contactar" ? 0 : 1;
+      return due === "vio_boceto" ? -1 : due && due !== "contactar" ? 0 : 1;
     };
     return [...all].sort((a, b) => order(a) - order(b) || score(b) - score(a));
   }, [all, today]);
@@ -173,8 +174,10 @@ export default function Prospects() {
                 const due = dueToday(p, today);
                 return (
                   <tr key={p.id} className={p.id === openId ? "selected" : ""} onClick={() => setOpenId(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpenId(p.id)}>
-                    <td>
+                    <td className="name-cell">
+                      {p.details?.photos?.[0] ? <img className="thumb" src={p.details.photos[0]} alt="" loading="lazy" /> : <span className="thumb empty" aria-hidden>{p.name.charAt(0)}</span>}
                       <strong>{p.name}</strong>
+                      {p.mockup_views > 0 && <span className="pill pop" title={p.mockup_last_view ? `Última vez ${ago(p.mockup_last_view)}` : ""}>Vio el boceto{p.mockup_views > 1 ? ` ×${p.mockup_views}` : ""}</span>}
                       {p.rating !== null && <span className="muted small"> · ★ {Number(p.rating).toLocaleString("es-UY")}{p.reviews !== null && ` (${p.reviews})`}</span>}
                     </td>
                     <td className="opt">{[p.category, p.zone].filter(Boolean).join(" · ")}</td>
@@ -203,6 +206,7 @@ export default function Prospects() {
             p={open}
             templates={templates.data ?? []}
             onSave={(changes) => save(open.id, changes)}
+            onUpdated={(u) => prospects.setData((xs) => xs?.map((x) => (x.id === u.id ? u : x)) ?? null)}
             onClose={() => setOpenId(null)}
             onDelete={() => remove(open)}
           />
@@ -225,10 +229,11 @@ function WebPill({ status }: { status: WebStatus }) {
   return <span className={`pill ${tone}`}>{label}</span>;
 }
 
-function Detail({ p, templates, onSave, onClose, onDelete }: {
+function Detail({ p, templates, onSave, onUpdated, onClose, onDelete }: {
   p: Prospect;
   templates: MessageTemplate[];
   onSave: (changes: Record<string, unknown>) => Promise<void>;
+  onUpdated: (p: Prospect) => void;
   onClose: () => void;
   onDelete: () => void;
 }) {
@@ -248,8 +253,11 @@ function Detail({ p, templates, onSave, onClose, onDelete }: {
         {p.followed_up_at && <> · seguimiento {ago(p.followed_up_at)}</>}
       </p>
       <p className="muted small">Origen: {sourceText(p)}</p>
+      <Photos photos={p.details?.photos ?? []} />
       <p className="links small">
-        {p.maps_url && <a href={p.maps_url} target="_blank" rel="noreferrer">Google Maps</a>}
+        <a className="btn small-btn" href={p.maps_url || `https://www.google.com/maps/search/${encodeURIComponent([p.name, p.address || p.zone, "Uruguay"].filter(Boolean).join(", "))}`} target="_blank" rel="noreferrer">
+          {p.maps_url ? "Abrir en Google Maps" : "Buscar en Google Maps"}
+        </a>
         {p.website && <a href={/^https?:/.test(p.website) ? p.website : `https://${p.website}`} target="_blank" rel="noreferrer">Su web</a>}
         {p.instagram && <a href={instagramLink(p.instagram)} target="_blank" rel="noreferrer">@{p.instagram}</a>}
       </p>
@@ -260,6 +268,10 @@ function Detail({ p, templates, onSave, onClose, onDelete }: {
           <button className="btn" onClick={() => onSave({ status: "descartado", next_followup: null })}>Descartar</button>
         </div>
       )}
+
+      <MockupBox p={p} />
+      <GoogleBox p={p} onUpdated={onUpdated} />
+      <BusinessInfo p={p} />
 
       <details className="why">
         <summary>Por qué tiene puntaje {score(p)}</summary>
@@ -322,6 +334,14 @@ function Detail({ p, templates, onSave, onClose, onDelete }: {
         <Field label="Dirección" value={p.address} onSave={(v) => onSave({ address: v })} />
       </div>
       <Field label="Ángulo (qué le falta, va en {angulo})" value={p.angle} onSave={(v) => onSave({ angle: v })} multiline />
+      {!p.angle.trim() && (
+        <p className="suggest small">
+          <span className="muted">Si lo dejás vacío se usa:</span> {suggestAngle(p)}{" "}
+          <button className="link" onClick={() => void onSave({ angle: suggestAngle(p) })}>Usarlo y editarlo</button>
+        </p>
+      )}
+      <ListField label="Servicios para el boceto (uno por línea)" values={p.details?.services ?? []} onSave={(v) => onSave({ details: { ...p.details, services: v } })} />
+      <ListField label="Fotos (links que empiecen con https, una por línea)" values={p.details?.photos ?? []} onSave={(v) => onSave({ details: { ...p.details, photos: v } })} />
       <Field label="Primer mensaje propio (si está vacío se usa la plantilla)" value={p.message} onSave={(v) => onSave({ message: v })} multiline rows={4} />
       <Field label="Notas" value={p.notes} onSave={(v) => onSave({ notes: v })} multiline rows={3} />
 
@@ -344,7 +364,6 @@ function Composer({ p, templates, onSave }: { p: Prospect; templates: MessageTem
   useEffect(() => setKind(nextKind(p)), [p.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wa = waNumber(p.phone);
-  const missingAngle = kind === "primero" && !p.message.trim() && !p.angle.trim();
 
   async function copy() {
     await navigator.clipboard.writeText(text);
@@ -373,8 +392,7 @@ function Composer({ p, templates, onSave }: { p: Prospect; templates: MessageTem
       </div>
       {kind === "seguimiento" && p.followed_up_at && <p className="alert small">Ya le mandaste el seguimiento {ago(p.followed_up_at)}. La regla es uno solo.</p>}
       {!goodTimeToWrite() && <p className="alert small">Es fuera del horario comercial. Mejor mandarlo de lunes a viernes entre 9 y 19.</p>}
-      {text.length > 450 && <p className="alert small">El mensaje es largo ({text.length} caracteres). En WhatsApp rinden más 3 o 4 líneas.</p>}
-      {missingAngle && <p className="alert small">Falta el ángulo: el mensaje queda genérico. Escribí qué le falta al negocio.</p>}
+      {text.length > 550 && <p className="alert small">El mensaje es largo ({text.length} caracteres). En WhatsApp rinden más 3 o 4 líneas.</p>}
       <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} />
 
       {!opened ? (
@@ -508,7 +526,7 @@ function Templates({ initial, onSaved }: { initial: MessageTemplate[]; onSaved: 
       </div>
       <p className="muted small">
         Se completan solas: <code>{"{negocio}"}</code>, <code>{"{angulo}"}</code>, <code>{"{firma}"}</code> (quien envía),{" "}
-        <code>{"{zona}"}</code>, <code>{"{rubro}"}</code> y <code>{"{link}"}</code> (el cotizador). Son compartidas entre los dos.
+        <code>{"{zona}"}</code>, <code>{"{rubro}"}</code>, <code>{"{boceto}"}</code> (el link a su boceto) y <code>{"{link}"}</code> (el cotizador). Son compartidas entre los dos.
       </p>
       {error && <p className="alert">{error}</p>}
       <div className="template-grid">
@@ -567,5 +585,111 @@ function Checklist() {
         ))}
       </ul>
     </details>
+  );
+}
+
+function Photos({ photos }: { photos: string[] }) {
+  if (!photos.length) return null;
+  return (
+    <div className="photos">
+      {photos.slice(0, 6).map((u, i) => (
+        <a key={u} href={u} target="_blank" rel="noreferrer" className={i === 0 ? "main" : ""}><img src={u} alt="" loading="lazy" /></a>
+      ))}
+    </div>
+  );
+}
+
+/** Link al boceto público del negocio, con cuántas veces lo abrió. */
+function MockupBox({ p }: { p: Prospect }) {
+  const [copied, setCopied] = useState(false);
+  const url = mockupUrl(p);
+  return (
+    <section className="mockup-box">
+      <div>
+        <strong>Boceto para {p.name}</strong>
+        <p className="muted small">
+          {p.mockup_views > 0 && p.mockup_last_view
+            ? `Lo abrió ${p.mockup_views === 1 ? "una vez" : `${p.mockup_views} veces`}, la última ${ago(p.mockup_last_view)}.`
+            : "Todavía no lo abrió nadie del negocio."}{" "}
+          Se arma solo con sus datos y fotos; va en el mensaje como <code>{"{boceto}"}</code>.
+        </p>
+      </div>
+      <div className="row-gap">
+        <a className="btn" href={`${url}?preview=1`} target="_blank" rel="noreferrer">Ver boceto</a>
+        <button className="btn" onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
+          {copied ? "Copiado" : "Copiar link"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Trae nota, reseñas, fotos, horarios, teléfono, web y link de Maps desde Google Places. */
+function GoogleBox({ p, onUpdated }: { p: Prospect; onUpdated: (p: Prospect) => void }) {
+  const api = useApi();
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const hasGoogle = !!p.place_id;
+
+  async function run() {
+    setState("busy");
+    setError(null);
+    try {
+      onUpdated(await api<Prospect>("prospects", { method: "PATCH", body: { id: p.id, action: "google" } }));
+      setState("done");
+    } catch (e) {
+      setError((e as Error).message);
+      setState("idle");
+    }
+  }
+
+  return (
+    <div className="google-box">
+      <button className="btn" disabled={state === "busy"} onClick={() => void run()}>
+        {state === "busy" ? "Buscando en Google…" : hasGoogle ? "Actualizar desde Google" : "Completar desde Google"}
+      </button>
+      <span className="muted small">{state === "done" ? "Listo: datos, fotos y reseñas actualizados." : "Trae fotos, reseñas, horarios, teléfono y el link de Maps."}</span>
+      {error && <p className="alert small">{error}</p>}
+    </div>
+  );
+}
+
+/** Lo que se sabe del negocio, para personalizar a mano el mensaje. */
+function BusinessInfo({ p }: { p: Prospect }) {
+  const d = p.details ?? {};
+  const reviews = (d.reviews ?? []).filter((r) => r.text).slice(0, 4);
+  if (!d.description && !d.hours?.length && !reviews.length && !d.type) return null;
+  return (
+    <details className="business" open>
+      <summary>Sobre el negocio</summary>
+      {(d.type || d.description) && <p className="small">{[d.type, d.description].filter(Boolean).join(" · ")}</p>}
+      {d.hours?.length ? <p className="small muted">{d.hours.join(" · ")}</p> : null}
+      {reviews.length > 0 && (
+        <>
+          <h3>Lo que dicen sus clientes</h3>
+          {reviews.map((r, i) => (
+            <blockquote key={i} className="small">
+              «{r.text.length > 220 ? `${r.text.slice(0, 217)}…` : r.text}»
+              <footer className="muted">{r.rating ? `${r.rating}★ · ` : ""}{r.author || "Cliente"}{r.when ? ` · ${r.when}` : ""}</footer>
+            </blockquote>
+          ))}
+        </>
+      )}
+    </details>
+  );
+}
+
+function ListField({ label, values, onSave }: { label: string; values: string[]; onSave: (v: string[]) => Promise<void> | void }) {
+  const joined = values.join("\n");
+  const [v, setV] = useState(joined);
+  useEffect(() => setV(joined), [joined]);
+  const commit = () => {
+    const list = v.split("\n").map((x) => x.trim()).filter(Boolean);
+    if (list.join("\n") !== joined) void onSave(list);
+  };
+  return (
+    <label>{label}
+      <textarea rows={3} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} />
+    </label>
   );
 }

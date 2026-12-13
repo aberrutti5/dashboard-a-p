@@ -6,6 +6,15 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.9 — 13/12/2026
+
+- **Boceto automático para cada negocio**, en `/m/<código>`: una página de muestra con su nombre, estrellas y reseñas, servicios, fotos, reseñas de clientes, horarios, mapa y botón de WhatsApp a su número, con el estilo y la foto de su rubro (las mismas fotos del cotizador) si no tiene fotos propias. Arriba dice que es un boceto y quién lo hizo. Al pegar el link en WhatsApp se ve la vista previa con su foto.
+- El dashboard cuenta cuántas veces lo abrió el negocio (no cuentan las vistas previas de WhatsApp ni «Ver boceto» desde el dashboard). Si lo abre después del mensaje, aparece primero en «Para hoy» como «Abrió el boceto».
+- **Completar desde Google**: trae nota, cantidad de reseñas, hasta 6 fotos, hasta 5 reseñas, horarios, teléfono, web y link de Maps (Google Places; necesita `GOOGLE_PLACES_KEY` en Vercel). No pisa lo cargado a mano.
+- Más datos de cada negocio en el detalle: fotos, botón para abrirlo en Google Maps, «Sobre el negocio» (tipo, horarios y lo que dicen sus clientes), servicios y fotos editables.
+- **Ángulo automático**: si no se escribió uno, se arma con sus estrellas, reseñas, lo que más elogian sus clientes y qué le falta. Se puede usar como base y editarlo.
+- El primer mensaje de las plantillas lleva el link al boceto (`{boceto}`).
+
 ## 1.8 — 13/12/2026
 
 Ajustes de Prospectos según la investigación de criterios (contexto de páginas web, sección 13):

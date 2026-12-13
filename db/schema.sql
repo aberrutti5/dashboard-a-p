@@ -100,6 +100,17 @@ alter table prospects add column if not exists source_detail  text not null defa
 alter table prospects add column if not exists created_by     text;
 create index if not exists prospects_status_idx on prospects (status, next_followup);
 
+-- Prospectos (1.9): datos ampliados y boceto público.
+-- details: { photos: [url], services: [texto], reviews: [{author, rating, text, when}], hours: [texto], description, summary }
+alter table prospects add column if not exists details          jsonb not null default '{}';
+-- Id del lugar en Google (Places API), para completar datos y fotos.
+alter table prospects add column if not exists place_id         text not null default '';
+-- Código del boceto público: /m/<código>. Se genera solo, también para los que ya existían.
+alter table prospects add column if not exists mockup_code      text not null default substr(md5(random()::text || clock_timestamp()::text), 1, 10);
+alter table prospects add column if not exists mockup_views     integer not null default 0;
+alter table prospects add column if not exists mockup_last_view timestamptz;
+create unique index if not exists prospects_mockup_idx on prospects (mockup_code);
+
 -- Preparado para la próxima versión: configuración editable (ej. precios del cotizador).
 create table if not exists settings (
   key        text primary key,

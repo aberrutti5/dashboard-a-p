@@ -106,6 +106,11 @@ export type Prospect = {
   lead_id: number | null;
   source: ProspectSource;
   source_detail: string;
+  details: ProspectDetails;
+  place_id: string;
+  mockup_code: string;
+  mockup_views: number;
+  mockup_last_view: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -151,3 +156,16 @@ export const WEB_STATUS: { id: WebStatus; label: string }[] = [
   { id: "tiene_web", label: "Tiene web" },
   { id: "", label: "Sin revisar" },
 ];
+
+export type ProspectReview = { author: string; rating: number | null; text: string; when: string };
+
+/** Datos ampliados del negocio (de Google o cargados a mano), para personalizar el mensaje y el boceto. */
+export type ProspectDetails = {
+  photos?: string[];
+  services?: string[];
+  hours?: string[];
+  reviews?: ProspectReview[];
+  description?: string;
+  summary?: string;
+  type?: string;
+};

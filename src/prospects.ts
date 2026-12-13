@@ -84,9 +84,14 @@ export function waNumber(phone: string): string | null {
   return null;
 }
 
+/** Link público del boceto del negocio. */
+export const mockupUrl = (p: Prospect) => `${location.origin}/m/${p.mockup_code}`;
+
 /** ¿Toca hacer algo hoy con este prospecto? */
-export function dueToday(p: Prospect, today = todayYmd()): "contactar" | "seguimiento" | "sin_respuesta" | "recordatorio" | null {
+export function dueToday(p: Prospect, today = todayYmd()): "contactar" | "vio_boceto" | "seguimiento" | "sin_respuesta" | "recordatorio" | null {
   if (p.status === "por_contactar") return "contactar";
+  // Abrió el boceto después de que le escribimos: conviene escribirle ya.
+  if (p.status === "contactado" && p.mockup_last_view && (!p.contacted_at || p.mockup_last_view > p.contacted_at)) return "vio_boceto";
   if (!p.next_followup || p.next_followup.slice(0, 10) > today) return null;
   if (p.status === "contactado") return p.followed_up_at ? "sin_respuesta" : "seguimiento";
   if (p.status === "respondio" || p.status === "interesado") return "recordatorio";
@@ -101,13 +106,53 @@ export function nextKind(p: Prospect): TemplateKind {
 }
 
 /** Arma el mensaje: el escrito a mano para el primer contacto, o la plantilla con los datos del negocio. */
+/**
+ * Ángulo armado con los datos del negocio, para cuando no se escribió uno a mano.
+ * Va en la voz de quien escribe y termina con punto.
+ */
+export function suggestAngle(p: Prospect): string {
+  const rating = p.rating === null || p.rating === "" ? null : Number(p.rating);
+  const proof = rating && p.reviews
+    ? `tiene ${rating.toLocaleString("es-UY")} estrellas con ${p.reviews} reseñas en Google`
+    : p.reviews ? `tiene ${p.reviews} reseñas en Google` : rating ? `tiene ${rating.toLocaleString("es-UY")} estrellas en Google` : "";
+  const praise = topPraise(p);
+  const lead = proof ? `Vi que ${p.name} ${proof}${praise ? ` y que sus clientes destacan ${praise}` : ""}` : `Vi ${p.name} en Google Maps`;
+  switch (p.web_status) {
+    case "sin_web": return `${lead}, pero quien los busca no encuentra una página web.`;
+    case "web_rota": return `${lead}, pero el link a su web que aparece en Google${p.website ? ` (${p.website})` : ""} no funciona.`;
+    case "solo_redes": return `${lead}, pero quien los busca termina solo en Instagram.`;
+    case "link_whatsapp": return `${lead}, y que desde ahí les escriben directo por WhatsApp, sin ver antes sus servicios.`;
+    case "web_floja": return `${lead}, y que su web no muestra todo lo que hacen.`;
+    default: return `${lead}.`;
+  }
+}
+
+/** Lo que más elogian las reseñas, si alguna palabra se repite (ej. «la atención»). */
+function topPraise(p: Prospect): string {
+  const texts = (p.details?.reviews ?? []).filter((r) => (r.rating ?? 5) >= 4).map((r) => r.text.toLowerCase());
+  if (texts.length < 2) return "";
+  const topics: [RegExp, string][] = [
+    [/atenci[oó]n|atienden|amabl|divin|c[aá]lid/, "la atención"],
+    [/profesional/, "lo profesionales que son"],
+    [/precio|barat|accesible/, "los precios"],
+    [/limpi|higien/, "lo limpio del lugar"],
+    [/r[aá]pid|puntual/, "la rapidez"],
+    [/rico|delicios|sabros/, "lo rica que es la comida"],
+    [/ambiente|lugar|lindo|hermos/, "el lugar"],
+    [/corte|color|peinad|manos/, "el trabajo"],
+  ];
+  const hits = topics.map(([re, label]) => [label, texts.filter((t) => re.test(t)).length] as const).sort((a, b) => b[1] - a[1]);
+  return hits[0][1] >= 2 ? hits[0][0] : "";
+}
+
 export function buildMessage(p: Prospect, kind: TemplateKind, templates: MessageTemplate[], signer: string): string {
   if (kind === "primero" && p.message.trim()) return p.message.trim();
   const t = templates.find((x) => x.kind === kind && x.lang === p.lang) ?? templates.find((x) => x.kind === kind);
   if (!t) return "";
   const vars: Record<string, string> = {
     negocio: p.name,
-    angulo: p.angle.trim(),
+    angulo: p.angle.trim() || suggestAngle(p),
+    boceto: mockupUrl(p),
     firma: signer,
     zona: p.zone,
     rubro: p.category,

@@ -101,6 +101,24 @@ Campos: `name`, `category` (rubro), `zone`, `address`, `phone`, `instagram` (sin
 
 Los repetidos (mismo `maps_url`, mismo teléfono, o mismo nombre y zona) no se cargan. Quien carga queda en `created_by`.
 
+**Datos para personalizar (`details`)**: cuanto más cargues, más personalizado sale el mensaje y el boceto (`/m/<mockup_code>`, se genera solo).
+
+```json
+"details": {
+  "photos": ["https://lh3.googleusercontent.com/…"],
+  "services": ["Cortes", "Color", "Balayage"],
+  "hours": ["lunes a viernes: 10:00–19:00", "sábado: 9:00–14:00"],
+  "reviews": [{ "author": "Lucía M.", "rating": 5, "text": "Excelente atención…", "when": "hace 2 semanas" }],
+  "description": "Peluquería de autor en Pocitos",
+  "summary": "Notas propias: qué destaca, qué le falta, detalles para el mensaje"
+}
+```
+
+- `photos`: links `https://` directos a imágenes (las de la ficha de Google Maps sirven; las de Instagram vencen y no).
+- `reviews`: textuales, de su ficha pública, con autor. Se usan para el ángulo («sus clientes destacan la atención») y en el boceto.
+- Con `PATCH {"id": 12, "action": "google"}` el dashboard completa todo solo desde Google Places (si está configurada la clave).
+- `angle` vacío = se arma solo con sus datos. Escribilo solo si tenés algo mejor y concreto.
+
 ```bash
 curl -s -H "$AUTH" -H "Content-Type: application/json" -X POST "$API/prospects" -d '{
   "source_detail": "Claude en Chrome · peluquerías en Pocitos",

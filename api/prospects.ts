@@ -2,6 +2,7 @@ import type { VercelRequest } from "@vercel/node";
 import { bearer, requireMember, team } from "./_lib/auth.js";
 import { query } from "./_lib/db.js";
 import { body, HttpError, intId, oneOf, route, str } from "./_lib/http.js";
+import { findPlace, placeDetails } from "./_lib/places.js";
 
 const STATUS = ["por_contactar", "contactado", "respondio", "interesado", "cliente", "descartado"] as const;
 const CHANNEL = ["", "whatsapp", "email", "instagram", "en_persona"] as const;
@@ -20,7 +21,7 @@ type Template = { id: string; label: string; kind: (typeof KINDS)[number]; lang:
 const DEFAULT_TEMPLATES: Template[] = [
   {
     id: "primero-es", label: "Primer mensaje", kind: "primero", lang: "es",
-    text: "Hola, ¿qué tal? Soy {firma}, hago páginas web para comercios de Montevideo. {angulo} Les puedo armar una pensada para el celular, con sus servicios, fotos y botón de WhatsApp. ¿Te paso un formulario de un minuto que te da el precio? Si no te interesa, decime y no te escribo más.",
+    text: "Hola, ¿qué tal? Soy {firma}, hago páginas web para comercios de Montevideo. {angulo} Les armé un boceto de cómo podría verse la suya, con sus fotos y reseñas: {boceto} ¿Qué te parece? Si no te interesa, decime y no te escribo más.",
   },
   {
     id: "seguimiento-es", label: "Seguimiento", kind: "seguimiento", lang: "es",
@@ -32,7 +33,7 @@ const DEFAULT_TEMPLATES: Template[] = [
   },
   {
     id: "primero-en", label: "First message", kind: "primero", lang: "en",
-    text: "Hi! I'm {firma}, I build websites for local businesses. {angulo} I can make you a mobile-friendly site with your services, photos and a WhatsApp button. Would you like a one-minute form that gives you the price? If you're not interested, just tell me and I won't write again.",
+    text: "Hi! I'm {firma}, I build websites for local businesses. {angulo} I made you a quick mockup of how yours could look: {boceto} What do you think? If you're not interested, just tell me and I won't write again.",
   },
   {
     id: "seguimiento-en", label: "Follow-up", kind: "seguimiento", lang: "en",
@@ -65,6 +66,43 @@ function num(v: unknown, field: string, min: number, max: number, int = false): 
   return n;
 }
 
+const strList = (v: unknown, field: string, maxItems: number, maxLen: number) => {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) throw new HttpError(400, `${field} tiene que ser una lista`);
+  return v.slice(0, maxItems).map((x) => str(x, maxLen, field)).filter(Boolean);
+};
+
+/**
+ * Datos ampliados del negocio, para personalizar el mensaje y el boceto:
+ * photos (links), services, hours (líneas de horario), reviews ({author, rating, text, when}), description, summary (resumen propio).
+ */
+function details(v: unknown): Record<string, unknown> {
+  if (v === null || v === undefined) return {};
+  if (typeof v !== "object" || Array.isArray(v)) throw new HttpError(400, "details tiene que ser un objeto");
+  const d = v as Record<string, unknown>;
+  const photos = strList(d.photos, "Fotos", 12, 2000).filter((u) => /^https:\/\//.test(u));
+  const reviews = Array.isArray(d.reviews)
+    ? d.reviews.slice(0, 8).map((r) => {
+        const o = (r ?? {}) as Record<string, unknown>;
+        return {
+          author: str(o.author, 80, "Autor"),
+          rating: num(o.rating, "Nota de la reseña", 0, 5),
+          text: str(o.text, 800, "Reseña"),
+          when: str(o.when, 60, "Fecha de la reseña"),
+        };
+      }).filter((r) => r.text)
+    : [];
+  return {
+    photos,
+    services: strList(d.services, "Servicios", 12, 80),
+    hours: strList(d.hours, "Horarios", 8, 120),
+    reviews,
+    description: str(d.description, 600, "Descripción"),
+    summary: str(d.summary, 1000, "Resumen"),
+    type: str(d.type, 80, "Tipo"),
+  };
+}
+
 /** Campos editables: columna → cómo se valida. */
 const FIELDS: Record<string, (v: unknown) => unknown> = {
   name: (v) => {
@@ -93,6 +131,8 @@ const FIELDS: Record<string, (v: unknown) => unknown> = {
   lang: (v) => (v === "en" ? "en" : "es"),
   project_id: (v) => (v ? intId(v, "Proyecto") : null),
   source: (v) => oneOf(v, SOURCES, "Origen"),
+  details: (v) => JSON.stringify(details(v)),
+  place_id: (v) => str(v, 300, "Id de Google"),
   source_detail: (v) => str(v, 200, "Detalle del origen"),
 };
 
@@ -214,6 +254,7 @@ export default route({
         sets.push(`${col} = $${params.length}`);
       }
     }
+    if (b.action === "google") return completeFromGoogle(id);
     if (b.action === "contactado") {
       sets.push(`status = 'contactado'`, `contacted_at = now()`, `next_followup = ${TODAY} + 3`);
     } else if (b.action === "seguimiento") {
@@ -259,3 +300,39 @@ export default route({
     return { ok: true };
   },
 });
+
+/**
+ * Completa un prospecto con los datos de Google Places. No pisa lo que se escribió a mano
+ * (teléfono, dirección, web), salvo que esté vacío. Nota, reseñas, fotos, horarios y link de Maps se actualizan siempre.
+ */
+async function completeFromGoogle(id: number) {
+  const [p] = await query<Record<string, unknown>>(`select * from prospects where id = $1`, [id]);
+  if (!p) throw new HttpError(404, "Prospecto no encontrado");
+  const placeId = (p.place_id as string) || (await findPlace([p.name, p.address || p.zone, "Uruguay"].filter(Boolean).join(", ")));
+  if (!placeId) throw new HttpError(404, "Google no encontró ese negocio. Revisá el nombre y la zona, o cargá el link de Maps a mano.");
+  const g = await placeDetails(placeId);
+  const old = (p.details ?? {}) as Record<string, unknown>;
+  const merged = details({
+    ...old,
+    photos: g.photos.length ? g.photos : old.photos,
+    hours: g.hours.length ? g.hours : old.hours,
+    reviews: g.review_list.length ? g.review_list : old.reviews,
+    description: g.description || old.description,
+    type: g.type || old.type,
+  });
+  const webStatus = (p.web_status as string) || (g.website ? "" : "sin_web");
+  const note = g.closed ? `Google lo marca como cerrado definitivamente (${new Date().toLocaleDateString("es-UY")}).` : "";
+  const [row] = await query(
+    `update prospects set
+       place_id = $2, rating = $3, reviews = $4, maps_url = $5,
+       address = case when address = '' then $6 else address end,
+       phone = case when phone = '' then $7 else phone end,
+       website = case when website = '' then $8 else website end,
+       web_status = $9, details = $10,
+       notes = case when $11::text = '' or position($11::text in notes) > 0 then notes else trim(both from $11::text || E'\n' || notes) end,
+       updated_at = now()
+     where id = $1 returning *`,
+    [id, g.place_id, g.rating, g.reviews, g.maps_url, g.address, g.phone, g.website, webStatus, JSON.stringify(merged), note]
+  );
+  return row;
+}
