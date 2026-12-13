@@ -6,6 +6,17 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.8 — 13/12/2026
+
+Ajustes de Prospectos según la investigación de criterios (contexto de páginas web, sección 13):
+
+- Puntaje nuevo y explicado («Por qué tiene puntaje…» en el detalle, y al pasar el mouse en la tabla): reseñas (menos de 10 no suma), nota (4 o más), situación de la web, si se le puede escribir (celular > Instagram o email > solo fijo) e Instagram activo.
+- «Para hoy» propone 10 primeros mensajes por día (se puede elegir 5, 10, 20 o 30) para no quemar un número nuevo de WhatsApp.
+- Lista compartida **Antes de contactar**: lo que tiene que estar listo de nuestro lado (cotizador público, WhatsApp Business, número calentado, ejemplos, boceto personalizado, responder en menos de una hora, respetar el «no»).
+- Avisos al armar el mensaje: fuera del horario comercial o mensaje demasiado largo.
+- Descartar con motivo (no le interesa, pidió que no le escribamos, cadena, cerró…). Queda en las notas y el negocio no se vuelve a cargar.
+- El primer mensaje de las plantillas termina con «Si no te interesa, decime y no te escribo más».
+
 ## 1.7 — 13/12/2026
 
 - Nueva sección **Prospectos**: los negocios para contactar, con embudo (por contactar → contactado → respondió → interesado → cliente) y la vista **Para hoy**, que junta los seguimientos que tocan y hasta 20 primeros mensajes ordenados por puntaje.

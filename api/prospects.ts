@@ -10,6 +10,7 @@ const WEB = ["", "sin_web", "web_rota", "solo_redes", "link_whatsapp", "web_floj
 const SOURCES = ["manual", "ia", "places_api", "importado", "cotizador", "otro"] as const;
 const KINDS = ["primero", "seguimiento", "cotizador"] as const;
 const TEMPLATES_KEY = "prospect_templates";
+const CHECKLIST_KEY = "prospect_checklist";
 // Fecha de hoy en Uruguay (el servidor corre en UTC).
 const TODAY = `(now() at time zone 'America/Montevideo')::date`;
 
@@ -19,7 +20,7 @@ type Template = { id: string; label: string; kind: (typeof KINDS)[number]; lang:
 const DEFAULT_TEMPLATES: Template[] = [
   {
     id: "primero-es", label: "Primer mensaje", kind: "primero", lang: "es",
-    text: "Hola, ¿qué tal? Soy {firma}, hago páginas web para comercios de Montevideo. {angulo} Les puedo armar una página pensada para el celular, con sus servicios, fotos y botón de WhatsApp. ¿Te paso un formulario de un minuto que te da el precio?",
+    text: "Hola, ¿qué tal? Soy {firma}, hago páginas web para comercios de Montevideo. {angulo} Les puedo armar una pensada para el celular, con sus servicios, fotos y botón de WhatsApp. ¿Te paso un formulario de un minuto que te da el precio? Si no te interesa, decime y no te escribo más.",
   },
   {
     id: "seguimiento-es", label: "Seguimiento", kind: "seguimiento", lang: "es",
@@ -31,7 +32,7 @@ const DEFAULT_TEMPLATES: Template[] = [
   },
   {
     id: "primero-en", label: "First message", kind: "primero", lang: "en",
-    text: "Hi! I'm {firma}, I build websites for local businesses. {angulo} I can make you a mobile-friendly site with your services, photos and a WhatsApp button. Would you like a one-minute form that gives you the price?",
+    text: "Hi! I'm {firma}, I build websites for local businesses. {angulo} I can make you a mobile-friendly site with your services, photos and a WhatsApp button. Would you like a one-minute form that gives you the price? If you're not interested, just tell me and I won't write again.",
   },
   {
     id: "seguimiento-en", label: "Follow-up", kind: "seguimiento", lang: "en",
@@ -149,6 +150,10 @@ export default route({
   // ?templates=1 → plantillas de mensaje. Sin parámetros → todos los prospectos.
   GET: async (req) => {
     await requireMember(req);
+    if (req.query.checklist) {
+      const [row] = await query<{ value: Record<string, boolean> }>(`select value from settings where key = $1`, [CHECKLIST_KEY]);
+      return row?.value ?? {};
+    }
     if (req.query.templates) {
       const [row] = await query<{ value: Template[] }>(`select value from settings where key = $1`, [TEMPLATES_KEY]);
       return row?.value ?? DEFAULT_TEMPLATES;
@@ -222,10 +227,22 @@ export default route({
     return row;
   },
 
-  // Reemplaza las plantillas de mensaje: { templates: [...] }.
+  // Reemplaza las plantillas de mensaje ({ templates: [...] }) o la lista «Antes de contactar» ({ checklist: { id: true } }).
   PUT: async (req) => {
     const me = await requireMember(req);
-    const list = templates(body(req).templates);
+    const b = body(req);
+    if (b.checklist !== undefined) {
+      const c = b.checklist;
+      if (!c || typeof c !== "object" || Array.isArray(c) || Object.keys(c).length > 30) throw new HttpError(400, "Lista no válida");
+      const value = Object.fromEntries(Object.entries(c).map(([k, v]) => [str(k, 40, "Punto"), v === true]));
+      await query(
+        `insert into settings (key, value, updated_by) values ($1, $2, $3)
+         on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+        [CHECKLIST_KEY, JSON.stringify(value), me.id]
+      );
+      return value;
+    }
+    const list = templates(b.templates);
     await query(
       `insert into settings (key, value, updated_by) values ($1, $2, $3)
        on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,

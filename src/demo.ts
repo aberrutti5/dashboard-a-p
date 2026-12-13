@@ -45,6 +45,7 @@ let prospects: Prospect[] = [
   prospect(4, { name: "Freak Estilistas", phone: "2624 3874", channel: "en_persona", rating: 4.8, reviews: 128, web_status: "web_rota", website: "freakestilistas.wixsite.com", status: "contactado", contacted_at: iso(200), followed_up_at: iso(100), next_followup: ymd(-1) }),
   prospect(5, { name: "Café Rambla", category: "Café", zone: "Punta Carretas", phone: "099 111 222", rating: 4.6, reviews: 310, status: "interesado", source: "ia", source_detail: "Claude en Chrome · cafés en Punta Carretas", created_at: iso(5) }),
 ];
+let demoChecklist: Record<string, boolean> = { portfolio: true };
 let demoTemplates: MessageTemplate[] = [
   { id: "primero-es", label: "Primer mensaje", kind: "primero", lang: "es", text: "Hola, ¿qué tal? Soy {firma}, hago páginas web para comercios de Montevideo. {angulo} Les puedo armar una página pensada para el celular, con sus servicios, fotos y botón de WhatsApp. ¿Te paso un formulario de un minuto que te da el precio?" },
   { id: "seguimiento-es", label: "Seguimiento", kind: "seguimiento", lang: "es", text: "Hola de nuevo, te escribo una sola vez más por si se te pasó el mensaje. Si te interesa ver el precio de una página para {negocio}, te paso el formulario. Si no, no te molesto más. ¡Gracias!" },
@@ -109,7 +110,8 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
   }
   if (resource === "prospects") {
     const q = new URLSearchParams(qs);
-    if (method === "GET") return q.get("templates") ? demoTemplates : prospects;
+    if (method === "GET") return q.get("checklist") ? demoChecklist : q.get("templates") ? demoTemplates : prospects;
+    if (method === "PUT" && b.checklist) return (demoChecklist = b.checklist as Record<string, boolean>);
     if (method === "PUT") return (demoTemplates = b.templates as MessageTemplate[]);
     if (method === "POST") {
       const p = prospect(++nextId, { ...(b as Partial<Prospect>), source: "manual", source_detail: "", created_at: new Date().toISOString() });

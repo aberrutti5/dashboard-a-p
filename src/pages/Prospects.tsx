@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
 import { ago, shortDate } from "../format";
-import { buildMessage, dueToday, instagramLink, nextKind, score, todayYmd, waLink, waNumber } from "../prospects";
+import { buildMessage, dueToday, goodTimeToWrite, instagramLink, nextKind, score, scoreDetail, todayYmd, waLink, waNumber } from "../prospects";
 import {
   CHANNELS, personName, PROSPECT_STATUS, SOURCE_LABEL, WEB_STATUS,
   type Channel, type MessageTemplate, type Prospect, type ProspectStatus, type TemplateKind, type WebStatus,
@@ -23,8 +23,22 @@ const KIND_LABEL: Record<TemplateKind, string> = {
   cotizador: "Mandar el cotizador",
 };
 
-/** Cuántos primeros mensajes se proponen por día en «Para hoy». */
-const DAILY_NEW = 20;
+/**
+ * Cuántos primeros mensajes se proponen por día en «Para hoy». Un número nuevo de WhatsApp conviene «calentarlo»:
+ * empezar con 5–10 chats nuevos por día y subir a 20 después de unas dos semanas sin bloqueos.
+ */
+const DAILY_OPTIONS = [5, 10, 20, 30];
+const DAILY_KEY = "prospectos.porDia";
+
+/** Motivos de descarte: quedan en las notas. Un descartado no se vuelve a cargar (se detecta como repetido). */
+const DISCARD_REASONS = [
+  "No le interesa",
+  "Pidió que no le escribamos",
+  "Es una cadena o franquicia",
+  "Cerró o no existe",
+  "Ya tiene web o agencia",
+  "No se lo puede contactar",
+];
 
 export default function Prospects() {
   const api = useApi();
@@ -34,6 +48,8 @@ export default function Prospects() {
   const [panel, setPanel] = useState<"none" | "add" | "templates">("none");
   const [openId, setOpenId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [perDay, setPerDay] = useState(() => Number(localStorage.getItem(DAILY_KEY)) || 10);
+  const choosePerDay = (n: number) => { setPerDay(n); localStorage.setItem(DAILY_KEY, String(n)); };
 
   const all = prospects.data ?? [];
   const today = todayYmd();
@@ -49,9 +65,9 @@ export default function Prospects() {
 
   const todayList = useMemo(() => {
     const followups = sorted.filter((p) => { const d = dueToday(p, today); return d && d !== "contactar"; });
-    const fresh = sorted.filter((p) => dueToday(p, today) === "contactar").slice(0, DAILY_NEW);
+    const fresh = sorted.filter((p) => dueToday(p, today) === "contactar").slice(0, perDay);
     return [...followups, ...fresh];
-  }, [sorted, today]);
+  }, [sorted, today, perDay]);
 
   const list = view === "hoy" ? todayList : view === "todos" ? sorted : sorted.filter((p) => p.status === view);
   const open = all.find((p) => p.id === openId) ?? null;
@@ -101,6 +117,8 @@ export default function Prospects() {
         ))}
       </section>
 
+      <Checklist />
+
       {panel === "add" && (
         <AddProspect onCreated={(p) => { prospects.setData((xs) => [p, ...(xs ?? [])]); setOpenId(p.id); setPanel("none"); setView("todos"); }} />
       )}
@@ -117,6 +135,15 @@ export default function Prospects() {
         ))}
         <button className={view === "todos" ? "on" : ""} onClick={() => setView("todos")}>Todos <span className="count">{all.length}</span></button>
       </div>
+      {view === "hoy" && (
+        <p className="muted small per-day">
+          Nuevos por día:{" "}
+          <select value={perDay} onChange={(e) => choosePerDay(Number(e.target.value))} aria-label="Primeros mensajes por día">
+            {DAILY_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>{" "}
+          Con un número nuevo de WhatsApp, empezá con 5–10 y subí a 20 después de unas dos semanas.
+        </p>
+      )}
 
       {(error || prospects.error) && <p className="alert">{error || prospects.error}</p>}
       {prospects.loading && !prospects.data && <p className="muted">Cargando…</p>}
@@ -162,7 +189,7 @@ export default function Prospects() {
                       )}
                     </td>
                     <td className="opt"><span className="pill" title={sourceText(p)}>{SOURCE_LABEL[p.source] ?? p.source}</span></td>
-                    <td className="opt"><span className="score">{score(p)}</span></td>
+                    <td className="opt"><span className="score" title={scoreDetail(p).reasons.map((r) => `${r.points > 0 ? "+" : ""}${r.points} ${r.text}`).join("\n")}>{score(p)}</span></td>
                   </tr>
                 );
               })}
@@ -234,7 +261,24 @@ function Detail({ p, templates, onSave, onClose, onDelete }: {
         </div>
       )}
 
+      <details className="why">
+        <summary>Por qué tiene puntaje {score(p)}</summary>
+        <ul>{scoreDetail(p).reasons.map((r) => <li key={r.text}><strong>{r.points > 0 ? `+${r.points}` : r.points}</strong> {r.text}</li>)}</ul>
+      </details>
+
       {p.status !== "descartado" && p.status !== "cliente" && <Composer p={p} templates={templates} onSave={onSave} />}
+
+      {p.status !== "descartado" && (
+        <label>Descartar
+          <select value="" onChange={(e) => e.target.value && onSave({
+            status: "descartado", next_followup: null,
+            notes: [`Descartado (${shortDate(todayYmd())}): ${e.target.value}.`, p.notes].filter(Boolean).join("\n"),
+          })}>
+            <option value="">Elegí el motivo…</option>
+            {DISCARD_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
+      )}
 
       <div className="fields">
         <label>Estado
@@ -328,7 +372,9 @@ function Composer({ p, templates, onSave }: { p: Prospect; templates: MessageTem
         </select>
       </div>
       {kind === "seguimiento" && p.followed_up_at && <p className="alert small">Ya le mandaste el seguimiento {ago(p.followed_up_at)}. La regla es uno solo.</p>}
-      {missingAngle &&<p className="alert small">Falta el ángulo: el mensaje queda genérico. Escribí qué le falta al negocio.</p>}
+      {!goodTimeToWrite() && <p className="alert small">Es fuera del horario comercial. Mejor mandarlo de lunes a viernes entre 9 y 19.</p>}
+      {text.length > 450 && <p className="alert small">El mensaje es largo ({text.length} caracteres). En WhatsApp rinden más 3 o 4 líneas.</p>}
+      {missingAngle && <p className="alert small">Falta el ángulo: el mensaje queda genérico. Escribí qué le falta al negocio.</p>}
       <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} />
 
       {!opened ? (
@@ -473,5 +519,53 @@ function Templates({ initial, onSaved }: { initial: MessageTemplate[]; onSaved: 
         ))}
       </div>
     </section>
+  );
+}
+
+const CHECKLIST: { id: string; text: string; why: string }[] = [
+  { id: "cotizador", text: "El cotizador abre con un link público en el celular", why: "Es lo que se manda cuando dicen que sí." },
+  { id: "numero", text: "Número propio de WhatsApp Business con foto, nombre del estudio, descripción y horario", why: "Un perfil de empresa da confianza; un número personal se ve como spam." },
+  { id: "calentado", text: "El número ya se usó unos días con contactos conocidos antes de escribir a desconocidos", why: "Los números nuevos que escriben a muchos desconocidos se bloquean." },
+  { id: "portfolio", text: "Ejemplos para mostrar: Probat, Sentir Salud y una maqueta por rubro", why: "La primera duda es «¿quiénes son?»: lo resuelve ver trabajos." },
+  { id: "boceto", text: "Algo personalizado para cada negocio (boceto o captura con su nombre)", why: "Mostrar antes de explicar es lo que más respuestas trae." },
+  { id: "respuesta", text: "Alguien responde en menos de una hora durante el horario comercial", why: "Contestar rápido a quien responde multiplica las chances de cerrar." },
+  { id: "baja", text: "Si alguien dice que no, se descarta con el motivo y no se le escribe más", why: "La ley 18.331 permite pedir no recibir publicidad; además evita reportes." },
+];
+
+/** Lo que tiene que estar listo de nuestro lado antes de contactar. Es compartida entre los dos. */
+function Checklist() {
+  const api = useApi();
+  const saved = useResource<Record<string, boolean>>("prospects?checklist=1");
+  const done = saved.data ?? {};
+  const ready = CHECKLIST.filter((c) => done[c.id]).length;
+
+  async function toggle(id: string) {
+    const next = { ...done, [id]: !done[id] };
+    saved.setData(next);
+    try {
+      saved.setData(await api<Record<string, boolean>>("prospects", { method: "PUT", body: { checklist: next } }));
+    } catch {
+      void saved.reload();
+    }
+  }
+
+  if (!saved.data) return null;
+  return (
+    <details className={`card checklist ${ready === CHECKLIST.length ? "ok" : ""}`}>
+      <summary>
+        <strong>Antes de contactar</strong>{" "}
+        <span className={`pill ${ready === CHECKLIST.length ? "" : "warn"}`}>{ready} de {CHECKLIST.length} listos</span>
+      </summary>
+      <ul>
+        {CHECKLIST.map((c) => (
+          <li key={c.id}>
+            <label className="check">
+              <input type="checkbox" checked={!!done[c.id]} onChange={() => void toggle(c.id)} />
+              <span>{c.text}<small className="muted">{c.why}</small></span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
