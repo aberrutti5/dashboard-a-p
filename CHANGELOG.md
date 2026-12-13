@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.9.1 — 13/12/2026
+
+- «Contextos» vuelve a mostrar el contexto de Páginas web: no se encontraban los archivos de contexto guardados en subcarpetas de «ideas».
+
 ## 1.9 — 13/12/2026
 
 - **Boceto automático para cada negocio**, en `/m/<código>`: una página de muestra con su nombre, estrellas y reseñas, servicios, fotos, reseñas de clientes, horarios, mapa y botón de WhatsApp a su número, con el estilo y la foto de su rubro (las mismas fotos del cotizador) si no tiene fotos propias. Arriba dice que es un boceto y quién lo hizo. Al pegar el link en WhatsApp se ve la vista previa con su foto.

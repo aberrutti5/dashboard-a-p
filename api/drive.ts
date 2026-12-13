@@ -44,12 +44,17 @@ export default route({
         `'${IDEAS}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'`,
         "id"
       );
-      const parents = [IDEAS, ...folders.map((f) => f.id)].map((id) => `'${id}' in parents`).join(" or ");
-      const files = await list(
-        `(${parents}) and trashed = false and mimeType != 'application/vnd.google-apps.folder'`,
-        "id,name,parents,modifiedTime,webViewLink,lastModifyingUser(displayName)"
+      // Una consulta por carpeta: con «'a' in parents or 'b' in parents» Drive no devolvía los archivos
+      // de las subcarpetas (el contexto de páginas web no aparecía).
+      const lists = await Promise.all(
+        [IDEAS, ...folders.map((f) => f.id)].map((id) =>
+          list(
+            `'${id}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder' and name contains 'CONTEXTO'`,
+            "id,name,parents,modifiedTime,webViewLink,lastModifyingUser(displayName)"
+          )
+        )
       );
-      return { contexts: groupContexts(files) };
+      return { contexts: groupContexts(lists.flat()) };
     }
 
     if (req.query.image) {
