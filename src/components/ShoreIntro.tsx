@@ -4,30 +4,25 @@ import { useEffect, useState } from "react";
 const DURATION = 4600;
 
 /**
- * Borde con cimas redondeadas, como el logo de Estudio Cima: un tramo plano y una cima suave,
- * repetido cada 720 de ancho, así correrlo -50% no deja salto.
+ * Borde con la curva del logo de Estudio Cima: una sola cima suave en el centro de la pantalla,
+ * que baja de a poco hacia los costados.
  */
 function band(y: number, height: number) {
-  let d = `M0 ${y}`;
-  for (let x = 0; x < 2880; x += 720) {
-    const top = y - height;
-    d += ` L${x + 150} ${y} C${x + 270} ${y} ${x + 290} ${top} ${x + 360} ${top}`;
-    d += ` C${x + 430} ${top} ${x + 450} ${y} ${x + 570} ${y} L${x + 720} ${y}`;
-  }
-  return `${d} L2880 400 L0 400 Z`;
+  const top = y - height;
+  return `M0 ${y} C360 ${y} 560 ${top} 720 ${top} C880 ${top} 1080 ${y} 1440 ${y} L1440 400 L0 400 Z`;
 }
 
-/** Las bandas, de adelante (la que llega primero) hacia atrás. Como en el logo, la cima se aplana hacia abajo. */
+/** Las bandas, de arriba (la que llega primero) hacia abajo. Como en el logo, la cima se aplana hacia abajo. */
 const BANDS = [
-  { cls: "c", d: band(70, 64) },
-  { cls: "m", d: band(150, 56) },
-  { cls: "y", d: band(230, 48) },
-  { cls: "k", d: band(300, 36) },
+  { cls: "c", d: band(130, 120) },
+  { cls: "m", d: band(205, 100) },
+  { cls: "y", d: band(280, 80) },
+  { cls: "k", d: band(350, 58) },
 ];
 
 /**
- * Entrada: bandas con cimas en tonos neutros, en diagonal, llegan desde la esquina,
- * cubren casi toda la pantalla y se van. Va detrás del contenido y no bloquea clics.
+ * Entrada: las bandas del logo, en tonos neutros, suben desde abajo con la curva de la cima,
+ * cubren casi toda la pantalla y bajan. Va detrás del contenido y no bloquea clics.
  * Se ve al entrar o recargar el dashboard. Con «reducir movimiento» no aparece.
  */
 export function ShoreIntro() {
@@ -43,9 +38,9 @@ export function ShoreIntro() {
   return (
     <div className="shore" aria-hidden="true">
       <div className="shore-tide">
-        <svg className="shore-bands" viewBox="0 0 2880 400" preserveAspectRatio="none">
+        <svg className="shore-bands" viewBox="0 0 1440 400" preserveAspectRatio="none">
           {BANDS.map((b) => <path key={b.cls} className={b.cls} d={b.d} />)}
-          <path className="edge" d={BANDS[0].d.replace(/ L2880 400 L0 400 Z$/, "")} />
+          <path className="edge" d={BANDS[0].d.replace(/ L1440 400 L0 400 Z$/, "")} />
         </svg>
       </div>
     </div>

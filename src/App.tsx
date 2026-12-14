@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useResource } from "./api";
 import { useAuth } from "./auth";
+import { CimaMark } from "./components/CimaMark";
 import { ShoreIntro } from "./components/ShoreIntro";
 import { DEMO } from "./config";
 import { ContextsProvider, useContexts } from "./contexts";
@@ -58,7 +59,7 @@ function Shell() {
       <div className="layout">
         <aside className="sidebar">
           <div className="brand">
-            <span className="logo">AP</span>
+            <span className="logo"><CimaMark /></span>
             <div>
               <strong>Dashboard</strong>
               <small>Agustín y Pancho</small>

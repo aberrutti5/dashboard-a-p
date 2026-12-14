@@ -22,9 +22,13 @@ export default function Home() {
 
   return (
     <div className="page">
-      <header className="page-head">
-        <h1>Hola, {personName(me.id)}</h1>
-        <p className="muted">{new Date().toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" })}</p>
+      <header className="page-head row home-head">
+        <div>
+          <h1>Hola, {personName(me.id)}</h1>
+          <p className="muted">{new Date().toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" })}</p>
+        </div>
+        {/* Nombre de la marca con la tipografía del logo. */}
+        <span className="wordmark" aria-label="Estudio Cima">cima</span>
       </header>
 
       <section className="card">

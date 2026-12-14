@@ -6,6 +6,12 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.13 — 14/12/2026
+
+- **Logo de Estudio Cima en el dashboard.** El cuadrito de arriba (y el del inicio de sesión) muestra las bandas del logo en vez de «AP», sobre blanco para que se vea igual en claro y en oscuro.
+- **«cima» arriba a la derecha de Inicio**, con una tipografía redondeada parecida a la del logo (Fredoka, de Google Fonts; sin internet se ve con la letra normal).
+- **La entrada sube desde abajo** con la curva del logo: una sola cima suave en el centro de la pantalla, en vez de las bandas en diagonal. Cubre casi toda la pantalla y baja.
+
 ## 1.12.2 — 14/12/2026
 
 - Detalles del logo nuevo, **Estudio Cima** (antes Orilla): el ícono de la pestaña y las bandas de la entrada pasan de olas a la cima redondeada del logo, con los mismos cuatro colores (cian, magenta, amarillo y negro).
