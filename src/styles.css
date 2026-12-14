@@ -391,7 +391,6 @@ a.btn.primary { color: var(--brand-ink); }
 .thumb { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex: none; }
 .thumb.empty { display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 700; font-size: .85rem; }
 .pill.pop { background: color-mix(in srgb, var(--pop) 14%, transparent); color: var(--pop); font-weight: 600; }
-.due-vio_boceto { background: color-mix(in srgb, var(--pop) 18%, transparent); color: var(--pop); font-weight: 700; }
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .photos a.main { grid-column: span 3; }
 .photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
@@ -408,3 +407,46 @@ a.btn.primary { color: var(--brand-ink); }
 .business blockquote { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--line); }
 .business blockquote footer { margin-top: 4px; font-size: .8rem; }
 .suggest { margin: -4px 0 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+/* Prospectos 1.11: fases de la entrega */
+.phases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.phase-step { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; text-align: left; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); cursor: pointer; color: var(--ink); box-shadow: var(--shadow); }
+.phase-step small { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+.phase-step span { grid-column: 1; font-weight: 600; }
+.phase-step strong { grid-column: 2; grid-row: 1 / span 2; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.phase-step:hover { border-color: var(--muted); }
+.phase-step.on { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+.phases-extra { margin: -8px 0 0; text-align: right; }
+@media (max-width: 640px) { .phases { grid-template-columns: 1fr; } }
+.step { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: .82rem; color: var(--muted); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.step.hot { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+.step.warn { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+.step.danger { background: var(--danger-bg); color: var(--danger); font-weight: 600; }
+.step.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); font-weight: 600; }
+.progress { display: inline-flex; align-items: center; gap: 4px; }
+.progress i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); opacity: .6; }
+.progress i.done { background: var(--ok); border-color: var(--ok); opacity: 1; }
+.progress .small { margin-left: 4px; }
+.icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; font-size: 1rem; line-height: 1; }
+.icon-btn:hover, .icon-btn.on { color: var(--ink); border-color: var(--muted); }
+.icon-btn.on { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.delivery, .contact, .settings { display: grid; gap: 10px; }
+.delivery h3, .contact h3 { margin: 6px 0 0; }
+.dcheck { display: grid; grid-template-columns: 22px auto 1fr; align-items: center; gap: 8px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.dcheck > .btn, .dcheck > .check { justify-self: end; }
+.dcheck > .chips, .dcheck > textarea { grid-column: 2 / -1; }
+.dcheck.done { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 5%, transparent); }
+.tick { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center; font-size: .75rem; font-weight: 700; color: #fff; }
+.dcheck.done .tick { background: var(--ok); border-color: var(--ok); }
+.dcheck textarea { color: var(--ink); font-size: .92rem; }
+.check.inline { align-items: center; gap: 6px; font-size: .85rem; }
+.check.inline input { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 99px; padding: 4px 12px; font-size: .85rem; cursor: pointer; }
+.chip:hover { border-color: var(--muted); }
+.chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.chip-add input { width: 110px; border-radius: 99px; padding: 4px 12px; font-size: .85rem; border-style: dashed; }
+.contact { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.contact.ready { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.contact .muted { margin: 0; }
+.settings .discard { width: auto; }

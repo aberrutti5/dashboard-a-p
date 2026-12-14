@@ -116,6 +116,10 @@ create unique index if not exists prospects_mockup_idx on prospects (mockup_code
 alter table prospects add column if not exists boceto_url       text not null default '';
 alter table prospects add column if not exists boceto_at        timestamptz;
 
+-- Prospectos (1.11): preparar la entrega. Qué ofrecerle (lista de textos) y cuándo quedó listo el mensaje.
+alter table prospects add column if not exists offers           jsonb not null default '[]';
+alter table prospects add column if not exists message_ready_at timestamptz;
+
 -- Preparado para la próxima versión: configuración editable (ej. precios del cotizador).
 create table if not exists settings (
   key        text primary key,

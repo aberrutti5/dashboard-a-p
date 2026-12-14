@@ -6,6 +6,17 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.11 — 13/12/2026
+
+Prospectos más simple, pensado como preparar una entrega para cada negocio:
+
+- **Tres fases** en vez de embudo, «Para hoy» y pestañas por estado: **1 · Preparar entrega**, **2 · Lista para entregar** y **3 · Contactado**. Los descartados quedan aparte, en «Ver descartados».
+- **Checks de la entrega**: Boceto (se marca solo al cargar el link), **Qué ofrecerle** (página web, herramienta para organizarse, automatización, chatbot de WhatsApp, y se pueden agregar otras con «+ Otra»; la lista es compartida) y Mensaje (se escribe ahí y se marca «Listo»). Con los tres, pasa a la fase 2.
+- **Contactar por**: muestra los medios que tiene el negocio (WhatsApp, Instagram, email, teléfono fijo, en persona) y se habilita cuando la entrega está lista.
+- Ficha del negocio más corta: sin selector de plantillas, sin textos largos del boceto ni la descripción de Google. Los datos para editar, el link del boceto, descartar y borrar pasan a la tuerquita ⚙.
+- Ya no aparece la etiqueta «Vio el boceto» (las visitas eran nuestras). Se saca la descripción de arriba de Prospectos.
+- Datos nuevos por negocio: `offers` y `message_ready_at` (hay que correr `npm run db:migrate`).
+
 ## 1.10.1 — 13/12/2026
 
 - El «Primer mensaje propio» ahora reemplaza `{boceto}` (y las demás variables) por el link, igual que las plantillas. Antes se mandaba el texto `{boceto}` tal cual.

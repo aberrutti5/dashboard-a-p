@@ -114,6 +114,8 @@ export type Prospect = {
   /** Boceto propio hecho a mano (fase 2). Vacío = fase 1, todavía sin boceto. */
   boceto_url: string;
   boceto_at: string | null;
+  offers: string[];
+  message_ready_at: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

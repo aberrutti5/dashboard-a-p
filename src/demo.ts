@@ -34,13 +34,13 @@ const prospect = (id: number, o: Partial<Prospect>): Prospect => ({
   angle: "", message: "", status: "por_contactar", assignee: null, next_followup: null, notes: "", rating: null, reviews: null,
   address: "", maps_url: "", website: "", web_status: "sin_web", lang: "es", contacted_at: null, followed_up_at: null, lead_id: null,
   source: "importado", source_detail: "prospectos/peluquerias-pocitos-2026-12-10.md", created_by: "agustin",
-  details: {}, place_id: "", mockup_code: `demo${id}`, mockup_views: 0, mockup_last_view: null, boceto_url: "", boceto_at: null,
+  details: {}, place_id: "", mockup_code: `demo${id}`, mockup_views: 0, mockup_last_view: null, boceto_url: "", boceto_at: null, offers: [], message_ready_at: null,
   created_at: iso(48), updated_at: iso(48), ...o,
 });
 const ymd = (daysFromNow: number) => new Date(now + daysFromNow * 86_400_000).toISOString().slice(0, 10);
 
 let prospects: Prospect[] = [
-  prospect(1, { name: "Verlet", phone: "098 840 034", rating: 4.9, reviews: 53, place_id: "demo", maps_url: "https://maps.google.com/?cid=1",
+  prospect(1, { name: "Verlet", phone: "098 840 034", boceto_url: "https://example.com/verlet", offers: ["Página web"], rating: 4.9, reviews: 53, place_id: "demo", maps_url: "https://maps.google.com/?cid=1",
     details: {
       type: "Peluquería", hours: ["lunes a viernes: 10:00–19:00", "sábado: 9:00–14:00"],
       photos: ["https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=70", "https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=600&q=70", "https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=600&q=70"],
@@ -50,10 +50,11 @@ let prospects: Prospect[] = [
       ],
     } }),
   prospect(2, { name: "Lehiner´s", phone: "094 482 455", rating: 5, reviews: 118, status: "contactado", contacted_at: iso(80), next_followup: ymd(0), mockup_views: 2, mockup_last_view: iso(3), angle: "Vi que Lehiner´s tiene 5 estrellas con más de 100 reseñas en Google, pero no tiene página web." }),
-  prospect(3, { name: "KADIN Peluquería", phone: "2706 8004", instagram: "kadinuruguay", channel: "instagram", rating: 4.7, reviews: 647, web_status: "solo_redes", angle: "Vi que KADIN tiene casi 650 reseñas en Google, y quien los busca ahí termina solo en Instagram." }),
+  prospect(3, { name: "KADIN Peluquería", boceto_url: "https://example.com/kadin", offers: ["Página web", "Chatbot de WhatsApp"], message_ready_at: iso(2), phone: "2706 8004", instagram: "kadinuruguay", channel: "instagram", rating: 4.7, reviews: 647, web_status: "solo_redes", angle: "Vi que KADIN tiene casi 650 reseñas en Google, y quien los busca ahí termina solo en Instagram." }),
   prospect(4, { name: "Freak Estilistas", phone: "2624 3874", channel: "en_persona", rating: 4.8, reviews: 128, web_status: "web_rota", website: "freakestilistas.wixsite.com", status: "contactado", contacted_at: iso(200), followed_up_at: iso(100), next_followup: ymd(-1) }),
   prospect(5, { name: "Café Rambla", category: "Café", zone: "Punta Carretas", phone: "099 111 222", rating: 4.6, reviews: 310, status: "interesado", source: "ia", source_detail: "Claude en Chrome · cafés en Punta Carretas", created_at: iso(5) }),
 ];
+let demoOffers = ["Página web", "Herramienta para organizarse", "Automatización", "Chatbot de WhatsApp"];
 let demoChecklist: Record<string, boolean> = { portfolio: true };
 let demoTemplates: MessageTemplate[] = [
   { id: "primero-es", label: "Primer mensaje", kind: "primero", lang: "es", text: "Hola, ¿qué tal? Soy {firma}, hago páginas web para comercios de Montevideo. {angulo} Les armé un boceto de cómo podría verse la suya: {boceto} ¿Qué te parece? Si no te interesa, decime y no te escribo más." },
@@ -119,7 +120,8 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
   }
   if (resource === "prospects") {
     const q = new URLSearchParams(qs);
-    if (method === "GET") return q.get("checklist") ? demoChecklist : q.get("templates") ? demoTemplates : prospects;
+    if (method === "GET") return q.get("checklist") ? demoChecklist : q.get("offers") ? demoOffers : q.get("templates") ? demoTemplates : prospects;
+    if (method === "PUT" && b.offers) return (demoOffers = b.offers as string[]);
     if (method === "PUT" && b.checklist) return (demoChecklist = b.checklist as Record<string, boolean>);
     if (method === "PUT") return (demoTemplates = b.templates as MessageTemplate[]);
     if (method === "POST") {
@@ -129,7 +131,8 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
     }
     if (method === "PATCH") {
       if (b.action === "google") throw new Error("Falta configurar GOOGLE_PLACES_KEY en Vercel para completar datos desde Google");
-      const { action, ...changes } = b as Partial<Prospect> & { action?: string };
+      const { action, message_ready, ...changes } = b as Partial<Prospect> & { action?: string; message_ready?: boolean };
+      if (message_ready !== undefined) Object.assign(changes, { message_ready_at: message_ready ? new Date().toISOString() : null });
       if (action === "contactado") Object.assign(changes, { status: "contactado", contacted_at: new Date().toISOString(), next_followup: ymd(3) });
       if (action === "seguimiento") Object.assign(changes, { followed_up_at: new Date().toISOString(), next_followup: ymd(4) });
       prospects = prospects.map((p) => (p.id === b.id ? { ...p, ...changes, updated_at: new Date().toISOString() } : p));

@@ -12,6 +12,13 @@ const SOURCES = ["manual", "ia", "places_api", "importado", "cotizador", "otro"]
 const KINDS = ["primero", "seguimiento", "cotizador"] as const;
 const TEMPLATES_KEY = "prospect_templates";
 const CHECKLIST_KEY = "prospect_checklist";
+const OFFERS_KEY = "prospect_offers";
+/** Qué se le puede ofrecer a un negocio. La lista es compartida y se le pueden agregar opciones desde el dashboard. */
+const DEFAULT_OFFERS = ["Página web", "Herramienta para organizarse", "Automatización", "Chatbot de WhatsApp"];
+const offerList = (v: unknown, max: number) => {
+  if (!Array.isArray(v) || v.length > max) throw new HttpError(400, "Lista de ofertas no válida");
+  return [...new Set(v.map((x) => str(x, 60, "Oferta")).filter(Boolean))];
+};
 // Fecha de hoy en Uruguay (el servidor corre en UTC).
 const TODAY = `(now() at time zone 'America/Montevideo')::date`;
 
@@ -132,6 +139,7 @@ const FIELDS: Record<string, (v: unknown) => unknown> = {
   project_id: (v) => (v ? intId(v, "Proyecto") : null),
   source: (v) => oneOf(v, SOURCES, "Origen"),
   details: (v) => JSON.stringify(details(v)),
+  offers: (v) => JSON.stringify(offerList(v, 12)),
   place_id: (v) => str(v, 300, "Id de Google"),
   source_detail: (v) => str(v, 200, "Detalle del origen"),
   // Boceto propio (fase 2): link a la página hecha a mano para este negocio. Vacío = fase 1.
@@ -204,6 +212,10 @@ export default route({
       const [row] = await query<{ value: Record<string, boolean> }>(`select value from settings where key = $1`, [CHECKLIST_KEY]);
       return row?.value ?? {};
     }
+    if (req.query.offers) {
+      const [row] = await query<{ value: string[] }>(`select value from settings where key = $1`, [OFFERS_KEY]);
+      return row?.value ?? DEFAULT_OFFERS;
+    }
     if (req.query.templates) {
       const [row] = await query<{ value: Template[] }>(`select value from settings where key = $1`, [TEMPLATES_KEY]);
       return row?.value ?? DEFAULT_TEMPLATES;
@@ -266,6 +278,8 @@ export default route({
         if (col === "boceto_url") sets.push(`boceto_at = case when $${params.length} = '' then null else coalesce(boceto_at, now()) end`);
       }
     }
+    // Check «Mensaje listo» de la entrega: true lo marca, false lo desmarca.
+    if (typeof b.message_ready === "boolean") sets.push(`message_ready_at = ${b.message_ready ? "coalesce(message_ready_at, now())" : "null"}`);
     if (b.action === "google") return completeFromGoogle(id);
     if (b.action === "contactado") {
       sets.push(`status = 'contactado'`, `contacted_at = now()`, `next_followup = ${TODAY} + 3`);
@@ -292,6 +306,15 @@ export default route({
         `insert into settings (key, value, updated_by) values ($1, $2, $3)
          on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
         [CHECKLIST_KEY, JSON.stringify(value), me.id]
+      );
+      return value;
+    }
+    if (b.offers !== undefined) {
+      const value = offerList(b.offers, 40);
+      await query(
+        `insert into settings (key, value, updated_by) values ($1, $2, $3)
+         on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+        [OFFERS_KEY, JSON.stringify(value), me.id]
       );
       return value;
     }

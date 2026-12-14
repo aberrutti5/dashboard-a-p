@@ -86,6 +86,7 @@ Sirve para cargar negocios automáticamente, por ejemplo después de revisar Goo
 | Editar | `PATCH /api/prospects` con `id` y los campos a cambiar |
 | Borrar | `DELETE /api/prospects?id=12` |
 | Plantillas de mensaje | `GET /api/prospects?templates=1` |
+| Qué se puede ofrecer (lista compartida) | `GET /api/prospects?offers=1`; reemplazarla con `PUT /api/prospects` y `{ "offers": ["Página web", …] }` |
 
 Campos: `name`, `category` (rubro), `zone`, `address`, `phone`, `instagram` (sin @), `email`, `website`, `maps_url`, `rating` (0 a 5), `reviews` (cantidad), `lang` (`es`/`en`), `notes`, y además:
 
@@ -98,7 +99,11 @@ Campos: `name`, `category` (rubro), `zone`, `address`, `phone`, `instagram` (sin
 | `source` | `ia` (por defecto con una clave de API), `manual`, `importado`, `places_api`, `cotizador` u `otro` |
 | `source_detail` | De dónde salió: herramienta y búsqueda, ej. `Claude en Chrome · peluquerías en Pocitos` |
 | `status` | `por_contactar` (por defecto), `contactado`, `respondio`, `interesado`, `cliente`, `descartado` |
-| `boceto_url` | Link `https://` al boceto propio, hecho a mano para ese negocio (fase 2). Vacío = fase 1: todavía no se le escribe. Con link, `/m/<mockup_code>` lleva ahí y cuenta las visitas. Se carga con `PATCH {"id": 12, "boceto_url": "https://…"}` |
+| `boceto_url` | Link `https://` al boceto propio, hecho a mano para ese negocio. Es el primer check de la entrega. `/m/<mockup_code>` lleva ahí. Se carga con `PATCH {"id": 12, "boceto_url": "https://…"}` |
+| `offers` | Qué ofrecerle, ej. `["Página web", "Chatbot de WhatsApp"]` (hasta 12). Segundo check de la entrega |
+| `message_ready` | Solo en `PATCH`: `true` marca el mensaje como listo (tercer check), `false` lo desmarca. Se ve como `message_ready_at` |
+
+**Fases** (las calcula el dashboard): 1 · Preparar entrega (`por_contactar` y falta alguno de los tres checks: boceto, oferta, mensaje), 2 · Lista para entregar (`por_contactar` con los tres), 3 · Contactado (cualquier otro estado salvo `descartado`).
 
 Los repetidos (mismo `maps_url`, mismo teléfono, o mismo nombre y zona) no se cargan. Quien carga queda en `created_by`.
 

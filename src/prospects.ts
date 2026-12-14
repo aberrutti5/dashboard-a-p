@@ -1,5 +1,6 @@
 // Lógica de prospectos que no depende de la interfaz: puntaje, número de WhatsApp, mensajes y qué toca hoy.
 import { FORM_URL } from "./config";
+import { shortDate } from "./format";
 import type { MessageTemplate, Prospect, TemplateKind, WebStatus } from "./types";
 
 /** Fecha de hoy (AAAA-MM-DD) en la hora local. */
@@ -93,16 +94,58 @@ export const hasBoceto = (p: Prospect) => /^https:\/\//.test(p.boceto_url ?? "")
 /** Comando para hacer el boceto en la compu (Claude Code, carpeta clips). */
 export const bocetoCommand = (p: Prospect) => `/boceto ${p.id} ${p.name}`;
 
-/** ¿Toca hacer algo hoy con este prospecto? */
-export function dueToday(p: Prospect, today = todayYmd()): "contactar" | "vio_boceto" | "seguimiento" | "sin_respuesta" | "recordatorio" | null {
-  // Sin boceto propio todavía no se le escribe (fase 1).
-  if (p.status === "por_contactar") return hasBoceto(p) ? "contactar" : null;
-  // Abrió el boceto después de que le escribimos: conviene escribirle ya.
-  if (p.status === "contactado" && p.mockup_last_view && (!p.contacted_at || p.mockup_last_view > p.contacted_at)) return "vio_boceto";
-  if (!p.next_followup || p.next_followup.slice(0, 10) > today) return null;
-  if (p.status === "contactado") return p.followed_up_at ? "sin_respuesta" : "seguimiento";
-  if (p.status === "respondio" || p.status === "interesado") return "recordatorio";
-  return null;
+/** Lo que hay que tener listo para entregarle algo al negocio. Con los tres hechos, pasa a «Lista para entregar». */
+export function deliveryChecks(p: Prospect) {
+  return [
+    { id: "boceto", label: "Boceto", done: hasBoceto(p) },
+    { id: "oferta", label: "Qué ofrecerle", done: (p.offers ?? []).length > 0 },
+    { id: "mensaje", label: "Mensaje", done: !!p.message_ready_at },
+  ];
+}
+
+export type Phase = "preparar" | "lista" | "contactado";
+export const PHASES: { id: Phase; n: number; label: string }[] = [
+  { id: "preparar", n: 1, label: "Preparar entrega" },
+  { id: "lista", n: 2, label: "Lista para entregar" },
+  { id: "contactado", n: 3, label: "Contactado" },
+];
+
+/** En qué fase está. Los descartados no están en ninguna. */
+export function phase(p: Prospect): Phase | null {
+  if (p.status === "descartado") return null;
+  if (p.status !== "por_contactar") return "contactado";
+  return deliveryChecks(p).every((c) => c.done) ? "lista" : "preparar";
+}
+
+/** Qué toca con este negocio, en pocas palabras. hot = hay que hacerlo hoy. */
+export function nextStep(p: Prospect, today = todayYmd()): { text: string; tone: "" | "hot" | "warn" | "danger" | "ok" } {
+  const ph = phase(p);
+  if (ph === null) return { text: "Descartado", tone: "" };
+  if (ph === "preparar") {
+    const missing = deliveryChecks(p).filter((c) => !c.done).map((c) => c.label.toLowerCase());
+    return { text: `Falta ${missing.length > 1 ? `${missing.slice(0, -1).join(", ")} y ${missing.at(-1)}` : missing[0]}`, tone: "" };
+  }
+  if (ph === "lista") return { text: "Contactar", tone: "hot" };
+  const due = !!p.next_followup && p.next_followup.slice(0, 10) <= today;
+  if (p.status === "cliente") return { text: "Cliente", tone: "ok" };
+  if (p.status === "respondio" || p.status === "interesado") {
+    const label = p.status === "respondio" ? "Respondió" : "Interesado";
+    return due ? { text: `${label} · escribirle hoy`, tone: "hot" } : { text: label, tone: "ok" };
+  }
+  if (due) return p.followed_up_at ? { text: "Sin respuesta: descartar", tone: "danger" } : { text: "Seguimiento hoy", tone: "warn" };
+  return { text: p.next_followup ? `Esperando · seguimiento ${shortDate(p.next_followup)}` : "Esperando respuesta", tone: "" };
+}
+
+/** Por dónde se le puede escribir o llegar. */
+export function contactMeans(p: Prospect) {
+  const wa = waNumber(p.phone);
+  return [
+    wa && { id: "whatsapp" as const, label: "WhatsApp" },
+    p.instagram && { id: "instagram" as const, label: "Instagram" },
+    p.email && { id: "email" as const, label: "Email" },
+    p.phone && !wa && { id: "telefono" as const, label: "Teléfono fijo" },
+    (p.address || p.zone) && { id: "en_persona" as const, label: "En persona" },
+  ].filter((x): x is { id: "whatsapp" | "instagram" | "email" | "telefono" | "en_persona"; label: string } => !!x);
 }
 
 /** Qué mensaje corresponde mandar ahora. */
