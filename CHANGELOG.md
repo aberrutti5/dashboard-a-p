@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.13.1 — 14/12/2026
+
+- La cima de la entrada queda centrada en la parte visible, como en el logo. En pantallas anchas ya no cuenta la barra lateral, que la corría hacia la izquierda.
+
 ## 1.13 — 14/12/2026
 
 - **Logo de Estudio Cima en el dashboard.** El cuadrito de arriba (y el del inicio de sesión) muestra las bandas del logo en vez de «AP», sobre blanco para que se vea igual en claro y en oscuro.

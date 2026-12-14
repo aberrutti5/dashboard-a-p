@@ -320,6 +320,8 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .shore { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; --mix: 26%; }
 :root[data-theme="dark"] .shore { --mix: 32%; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .shore { --mix: 32%; } }
+/* Con la barra lateral a la izquierda, la cima queda centrada en la parte visible (sin la barra), como en el logo. */
+@media (min-width: 821px) { body:has(.layout) .shore { left: 230px; } }
 /* Su borde superior es la cima; sube y baja en vertical. */
 .shore-tide {
   position: absolute; left: 0; right: 0; top: 0; height: 200vh;
