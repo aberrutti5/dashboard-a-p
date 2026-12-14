@@ -153,8 +153,9 @@ function topPraise(p: Prospect): string {
 }
 
 export function buildMessage(p: Prospect, kind: TemplateKind, templates: MessageTemplate[], signer: string): string {
-  if (kind === "primero" && p.message.trim()) return p.message.trim();
-  const t = templates.find((x) => x.kind === kind && x.lang === p.lang) ?? templates.find((x) => x.kind === kind);
+  // El primer mensaje propio (ej. el que deja /boceto) también lleva sus {variables}, como {boceto}.
+  const own = kind === "primero" ? p.message.trim() : "";
+  const t = own ? { text: own } : templates.find((x) => x.kind === kind && x.lang === p.lang) ?? templates.find((x) => x.kind === kind);
   if (!t) return "";
   const vars: Record<string, string> = {
     negocio: p.name,
