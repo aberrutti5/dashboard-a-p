@@ -238,6 +238,8 @@ ${reviews.length ? `<section><h2>Lo que dicen nuestros clientes</h2><div class="
     Si te gusta, respondé el mensaje y lo seguimos juntos.${formUrl ? ` <a href="${esc(formUrl)}">Ver cuánto costaría</a>.` : ""}
   </div>
 </footer>
+<!-- Cierre de Estudio Cima (quiénes somos), el mismo de los bocetos a mano: repo boceto, cierre.js. -->
+<script src="https://boceto-1d6.pages.dev/cierre.js" defer></script>
 </body>
 </html>`;
 }
