@@ -7,7 +7,7 @@
   --brand: #1a1a1a;
   --brand-ink: #ffffff;
   --accent: #0087bd;
-  /* Colores del logo (Estudio Orilla): cian, magenta, amarillo y negro. */
+  /* Colores del logo (Estudio Cima, antes Orilla): cian, magenta, amarillo y negro. */
   --cyan: #00aeef; --magenta: #ec008c; --yellow: #fff200; --key: #1a1a1a;
   --pop: #d1007c;
   --warn: #9a5b00;
@@ -311,12 +311,12 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .reconnect .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .theme-select { width: auto; padding: 3px 6px; font-size: .82rem; }
 
-/* Orilla de entrada (ShoreIntro): bandas de olas en diagonal, en tonos neutros, detrás del contenido.
+/* Entrada (ShoreIntro): bandas con las cimas del logo en diagonal, en tonos neutros, detrás del contenido.
    Cada banda es la tinta mezclada con el fondo, así el contenido se sigue leyendo. */
 .shore { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; --mix: 26%; }
 :root[data-theme="dark"] .shore { --mix: 32%; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .shore { --mix: 32%; } }
-/* Banda girada: su borde superior es la orilla y se mueve en perpendicular a la diagonal. */
+/* Banda girada: su borde superior son las cimas y se mueve en perpendicular a la diagonal. */
 .shore-tide {
   position: absolute; left: -70vmax; right: -70vmax; top: 50%; height: 170vmax;
   transform-origin: 50% 0; transform: rotate(-28deg) translateY(95vmax);

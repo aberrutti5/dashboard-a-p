@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.12.2 — 14/12/2026
+
+- Detalles del logo nuevo, **Estudio Cima** (antes Orilla): el ícono de la pestaña y las bandas de la entrada pasan de olas a la cima redondeada del logo, con los mismos cuatro colores (cian, magenta, amarillo y negro).
+
 ## 1.12.1 — 14/12/2026
 
 - **«Lo último de los contextos» ya no esconde lo que se agrega más arriba en el documento.** Con la misma fecha, primero va lo que apareció más recién (antes ganaba lo que estaba más abajo, así que un cambio en la sección 6 o 12 quedaba tapado por otro en la 17). Va una entrada por sección, para que una sección con muchos cambios no tape las demás.
