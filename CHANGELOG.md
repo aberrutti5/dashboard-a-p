@@ -6,6 +6,12 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.12.1 — 14/12/2026
+
+- **«Lo último de los contextos» ya no esconde lo que se agrega más arriba en el documento.** Con la misma fecha, primero va lo que apareció más recién (antes ganaba lo que estaba más abajo, así que un cambio en la sección 6 o 12 quedaba tapado por otro en la 17). Va una entrada por sección, para que una sección con muchos cambios no tape las demás.
+- También cuentan los párrafos que empiezan en negrita con fecha («**Idea nueva: … (14/12/2026, Agustín).**») y las secciones nuevas con fecha en el título («## 17. … — 14/12/2026»).
+- La fecha y el autor se sacan del texto sin dejar restos: «Mush (id 19, 14/12/2026, Francisco)» se muestra «Mush (id 19)». Una fecha dentro de una frase queda.
+
 ## 1.12 — 13/12/2026
 
 - **Varias opciones de boceto por negocio.** Si un negocio tiene más de un boceto, en el check «Boceto» aparecen «Opción 1», «Opción 2»… con «Ver» y «Elegir esta». La elegida es la que abre el link `/m/<código>` del mensaje. Con un solo boceto la vista queda igual que antes.

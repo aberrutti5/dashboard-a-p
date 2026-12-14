@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import DriveError from "./DriveError";
 import DriveImage from "./DriveImage";
@@ -36,8 +36,18 @@ export default function ContextFeed({ projects }: { projects: Project[] | null }
 
 function ContextCard({ ctx, index, color }: { ctx: ProjectContext; index: number; color: string }) {
   const drive = useDrive();
-  const state = useAsync(async () => latestEntries(await drive.text(ctx.fileId), 5), [ctx.fileId, drive]);
-  const seen = useSeen(ctx.key, state.data);
+  // Se traen más de las que se muestran: lo agregado más arriba en el documento puede ser lo más nuevo.
+  const state = useAsync(async () => latestEntries(await drive.text(ctx.fileId), 40), [ctx.fileId, drive]);
+  const { seen, firstSeen } = useSeen(ctx.key, state.data);
+  const shown = useMemo(() => {
+    if (!state.data) return null;
+    // Mismo día: primero lo que apareció más recién; si apareció a la vez, lo que está más abajo.
+    const day = (d: Entry) => d.date.split("/").reverse().join("");
+    const sorted = [...state.data].sort(
+      (a, b) => day(b).localeCompare(day(a)) || (firstSeen[signature(b)] ?? 0) - (firstSeen[signature(a)] ?? 0)
+    );
+    return pickVaried(sorted, 5);
+  }, [state.data, firstSeen]);
 
   return (
     <article className="ctx-card" style={{ "--c": color, "--i": index } as CSSProperties}>
@@ -55,11 +65,11 @@ function ContextCard({ ctx, index, color }: { ctx: ProjectContext; index: number
         {state.loading && !state.data && <SkeletonList />}
         <DriveError error={state.error} />
         {ctx.duplicates && <p className="alert">Hay más de un {ctx.name} en Drive: se muestra el más reciente.</p>}
-        {state.data &&
-          (state.data.length ? (
+        {shown &&
+          (shown.length ? (
             <ol className="timeline">
-              {state.data.map((d, j) => {
-                const isNew = seen !== null && !seen.includes(signature(d));
+              {shown.map((d, j) => {
+                const isNew = seen !== null && !(signature(d) in seen);
                 return (
                   <li key={signature(d)} className={isNew ? "is-new" : ""} style={{ "--j": j } as CSSProperties}>
                     <span className="tl-node" aria-hidden="true" />
@@ -101,30 +111,65 @@ function SkeletonList() {
 const signature = (d: Entry) => `${d.date}|${d.decision.slice(0, 80)}`;
 
 /**
- * Entradas vistas en la visita anterior (por proyecto, en este navegador).
- * La foto se toma al abrir la página, así lo «Nuevo» no desaparece con la actualización automática.
- * La primera vez devuelve null: no se marca nada como nuevo.
+ * Las primeras `count`, pero una por sección: si una sección tiene muchos cambios, no tapa lo que se agregó
+ * en otras. Si no alcanza, se completa con las que quedaron afuera, sin cambiar el orden.
  */
-function useSeen(key: string, entries: Entry[] | null): string[] | null {
+export function pickVaried(sorted: Entry[], count: number): Entry[] {
+  const used = new Set<string>();
+  const picked = new Set<Entry>();
+  for (const d of sorted) {
+    if (picked.size >= count) break;
+    if (used.has(d.section)) continue;
+    used.add(d.section);
+    picked.add(d);
+  }
+  for (const d of sorted) {
+    if (picked.size >= count) break;
+    picked.add(d);
+  }
+  return sorted.filter((d) => picked.has(d));
+}
+
+type SeenMap = Record<string, number>;
+
+/**
+ * Cuándo apareció cada entrada por primera vez (por proyecto, en este navegador).
+ * - `seen`: foto tomada al abrir la página, así lo «Nuevo» no desaparece con la actualización automática.
+ *   La primera vez es null: no se marca nada como nuevo.
+ * - `firstSeen`: se actualiza en cada lectura; ordena las entradas del mismo día.
+ */
+function useSeen(key: string, entries: Entry[] | null): { seen: SeenMap | null; firstSeen: SeenMap } {
   const storageKey = `dap.ctxSeen.${key}`;
-  const [snapshot] = useState<string[] | null>(() => {
+  const [seen] = useState<SeenMap | null>(() => {
     try {
       const raw = localStorage.getItem(storageKey);
-      return raw ? (JSON.parse(raw) as string[]) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as SeenMap | string[];
+      // Formato anterior (lista de firmas): se toman como vistas desde siempre.
+      return Array.isArray(parsed) ? Object.fromEntries(parsed.map((s) => [s, 0])) : parsed;
     } catch {
       return null;
     }
   });
+  const stored = useRef<SeenMap>(seen ?? {});
+  const firstSeen = useMemo(() => {
+    if (!entries?.length) return stored.current;
+    const now = Date.now();
+    const next = { ...stored.current };
+    for (const e of entries) if (!(signature(e) in next)) next[signature(e)] = now;
+    stored.current = next;
+    return next;
+  }, [entries]);
   useEffect(() => {
     if (!entries?.length) return;
     try {
-      const merged = [...new Set([...entries.map(signature), ...(snapshot ?? [])])].slice(0, 60);
-      localStorage.setItem(storageKey, JSON.stringify(merged));
+      const kept = Object.entries(firstSeen).sort((a, b) => b[1] - a[1]).slice(0, 300);
+      localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(kept)));
     } catch {
       /* sin almacenamiento: no pasa nada */
     }
-  }, [entries, snapshot, storageKey]);
-  return snapshot;
+  }, [entries, firstSeen, storageKey]);
+  return { seen, firstSeen };
 }
 
 /** «11/12/2026» → «Hoy», «Ayer», «Hace 3 días» o «2 dic.». */
