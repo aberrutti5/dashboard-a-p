@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.14 — 14/12/2026
+
+- **Cierre de Estudio Cima en el boceto automático** (`/m/<código>` sin boceto a mano): carga el mismo `cierre.js` de los bocetos a mano, con el logo que se abre en un cuadro con quiénes somos y los resultados. Necesita que esté publicado el cierre del repo boceto.
+
 ## 1.13.1 — 14/12/2026
 
 - La cima de la entrada queda centrada en la parte visible, como en el logo. En pantallas anchas ya no cuenta la barra lateral, que la corría hacia la izquierda.
