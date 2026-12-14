@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.15 — 14/12/2026
+
+- **Entrada nueva con el logo de Cima.** El logo sale de la esquina de arriba (donde está el logo del dashboard), llega al centro con una curva y un giro, sus bandas se separan y se abre en capas de colores (cian, magenta, amarillo y negro) que descubren el dashboard desde el centro. Dura 2,4 segundos.
+- **Se lee bien durante la entrada:** las capas son opacas y van por encima, así el texto queda tapado o se ve entero. Antes las bandas grises pasaban por detrás del texto y le sacaban contraste.
+
 ## 1.14 — 14/12/2026
 
 - **Cierre de Estudio Cima en el boceto automático** (`/m/<código>` sin boceto a mano): carga el mismo `cierre.js` de los bocetos a mano, con el logo que se abre en un cuadro con quiénes somos y los resultados. Necesita que esté publicado el cierre del repo boceto.
