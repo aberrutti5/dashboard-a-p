@@ -15,6 +15,16 @@ const CHECKLIST_KEY = "prospect_checklist";
 const OFFERS_KEY = "prospect_offers";
 /** Qué se le puede ofrecer a un negocio. La lista es compartida y se le pueden agregar opciones desde el dashboard. */
 const DEFAULT_OFFERS = ["Página web", "Herramienta para organizarse", "Automatización", "Chatbot de WhatsApp"];
+const bocetoUrl = (v: unknown) => {
+  const s = str(v, 500, "Link del boceto");
+  if (s && !/^https:\/\/\S+$/.test(s)) throw new HttpError(400, "El link del boceto tiene que empezar con https://");
+  return s;
+};
+/** Suma un link a las opciones de boceto (bocetos). Si la lista estaba vacía, primero guarda el boceto elegido que ya tenía. */
+const addBocetoSql = (n: number) =>
+  `bocetos = case when $${n}::text = '' or bocetos ? $${n}::text then bocetos
+     when jsonb_array_length(bocetos) = 0 and boceto_url <> '' and boceto_url <> $${n}::text then jsonb_build_array(boceto_url, $${n}::text)
+     else bocetos || jsonb_build_array($${n}::text) end`;
 const offerList = (v: unknown, max: number) => {
   if (!Array.isArray(v) || v.length > max) throw new HttpError(400, "Lista de ofertas no válida");
   return [...new Set(v.map((x) => str(x, 60, "Oferta")).filter(Boolean))];
@@ -140,6 +150,11 @@ const FIELDS: Record<string, (v: unknown) => unknown> = {
   source: (v) => oneOf(v, SOURCES, "Origen"),
   details: (v) => JSON.stringify(details(v)),
   offers: (v) => JSON.stringify(offerList(v, 12)),
+  // Todas las opciones de boceto (links https). Para sumar una sin elegirla: add_boceto.
+  bocetos: (v) => {
+    if (!Array.isArray(v) || v.length > 10) throw new HttpError(400, "Opciones de boceto no válidas");
+    return JSON.stringify([...new Set(v.map(bocetoUrl).filter(Boolean))]);
+  },
   place_id: (v) => str(v, 300, "Id de Google"),
   source_detail: (v) => str(v, 200, "Detalle del origen"),
   // Boceto propio (fase 2): link a la página hecha a mano para este negocio. Vacío = fase 1.
@@ -275,8 +290,20 @@ export default route({
         params.push(check(b[col]));
         sets.push(`${col} = $${params.length}`);
         // Fecha en que pasó a fase 2 (se mantiene si solo cambia el link; se borra si se quita).
-        if (col === "boceto_url") sets.push(`boceto_at = case when $${params.length} = '' then null else coalesce(boceto_at, now()) end`);
+        if (col === "boceto_url") {
+          sets.push(`boceto_at = case when $${params.length} = '' then null else coalesce(boceto_at, now()) end`);
+          // El elegido también queda entre las opciones (salvo que en el mismo pedido venga la lista entera).
+          if (!("bocetos" in b)) sets.push(addBocetoSql(params.length));
+        }
       }
+    }
+    // Otra opción de boceto, sin cambiar la elegida (si no había ninguna elegida, queda esa).
+    if (b.add_boceto !== undefined && !("bocetos" in b) && !("boceto_url" in b)) {
+      const link = bocetoUrl(b.add_boceto);
+      if (!link) throw new HttpError(400, "Falta el link del boceto");
+      params.push(link);
+      const n = params.length;
+      sets.push(addBocetoSql(n), `boceto_url = case when boceto_url = '' then $${n}::text else boceto_url end`, `boceto_at = coalesce(boceto_at, now())`);
     }
     // Check «Mensaje listo» de la entrega: true lo marca, false lo desmarca.
     if (typeof b.message_ready === "boolean") sets.push(`message_ready_at = ${b.message_ready ? "coalesce(message_ready_at, now())" : "null"}`);

@@ -115,6 +115,7 @@ export type Prospect = {
   boceto_url: string;
   boceto_at: string | null;
   offers: string[];
+  bocetos: string[];
   message_ready_at: string | null;
   created_by: string | null;
   created_at: string;

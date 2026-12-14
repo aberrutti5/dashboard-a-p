@@ -3,7 +3,7 @@ import { useMe } from "../App";
 import { useApi, useResource } from "../api";
 import { ago, shortDate } from "../format";
 import {
-  bocetoCommand, buildMessage, contactMeans, deliveryChecks, goodTimeToWrite, hasBoceto, instagramLink, mockupUrl, nextStep,
+  bocetoCommand, bocetoOptions, buildMessage, contactMeans, deliveryChecks, goodTimeToWrite, hasBoceto, instagramLink, mockupUrl, nextStep,
   PHASES, phase, score, scoreDetail, todayYmd, waLink, waNumber, type Phase,
 } from "../prospects";
 import {
@@ -301,6 +301,7 @@ function Delivery({ p, templates, offers, onSaveOffers, onSave }: {
             {copied ? "Copiado" : "Copiar /boceto"}
           </button>
         )}
+        {bocetoOptions(p).length > 1 && <BocetoOptions p={p} onSave={onSave} />}
       </div>
 
       <div className={`dcheck ${c2.done ? "done" : ""}`}>
@@ -325,6 +326,26 @@ function Delivery({ p, templates, offers, onSaveOffers, onSave }: {
         {!c3.done && <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />}
       </div>
     </section>
+  );
+}
+
+/** Varias opciones de boceto: verlas y elegir cuál va en el mensaje (el link /m/ lleva a la elegida). */
+function BocetoOptions({ p, onSave }: { p: Prospect; onSave: Save }) {
+  return (
+    <ul className="boceto-options">
+      {bocetoOptions(p).map((url, i) => {
+        const chosen = url === p.boceto_url;
+        return (
+          <li key={url} className={chosen ? "chosen" : ""}>
+            <span>Opción {i + 1}</span>
+            <a href={url} target="_blank" rel="noreferrer">Ver</a>
+            {chosen
+              ? <span className="pill">Va en el mensaje</span>
+              : <button className="link" onClick={() => void onSave({ boceto_url: url })}>Elegir esta</button>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

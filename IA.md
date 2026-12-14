@@ -100,6 +100,7 @@ Campos: `name`, `category` (rubro), `zone`, `address`, `phone`, `instagram` (sin
 | `source_detail` | De dónde salió: herramienta y búsqueda, ej. `Claude en Chrome · peluquerías en Pocitos` |
 | `status` | `por_contactar` (por defecto), `contactado`, `respondio`, `interesado`, `cliente`, `descartado` |
 | `boceto_url` | Link `https://` al boceto propio, hecho a mano para ese negocio. Es el primer check de la entrega. `/m/<mockup_code>` lleva ahí. Se carga con `PATCH {"id": 12, "boceto_url": "https://…"}` |
+| `bocetos` | Todas las opciones de boceto (links `https://`, hasta 10). `boceto_url` es la elegida. Para sumar una sin elegirla: `PATCH {"id": 12, "add_boceto": "https://…"}`. Al cambiar `boceto_url`, el link nuevo también queda entre las opciones |
 | `offers` | Qué ofrecerle, ej. `["Página web", "Chatbot de WhatsApp"]` (hasta 12). Segundo check de la entrega |
 | `message_ready` | Solo en `PATCH`: `true` marca el mensaje como listo (tercer check), `false` lo desmarca. Se ve como `message_ready_at` |
 

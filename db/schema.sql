@@ -120,6 +120,9 @@ alter table prospects add column if not exists boceto_at        timestamptz;
 alter table prospects add column if not exists offers           jsonb not null default '[]';
 alter table prospects add column if not exists message_ready_at timestamptz;
 
+-- Prospectos (1.12): varias opciones de boceto por negocio (links https). boceto_url es la elegida, la que va en el mensaje.
+alter table prospects add column if not exists bocetos          jsonb not null default '[]';
+
 -- Preparado para la próxima versión: configuración editable (ej. precios del cotizador).
 create table if not exists settings (
   key        text primary key,

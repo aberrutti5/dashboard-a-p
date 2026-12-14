@@ -91,6 +91,13 @@ export const mockupUrl = (p: Prospect) => `${location.origin}/m/${p.mockup_code}
 /** Fase 2: ya tiene su boceto propio, hecho a mano. Recién ahí se le escribe. */
 export const hasBoceto = (p: Prospect) => /^https:\/\//.test(p.boceto_url ?? "");
 
+/** Todas las opciones de boceto del negocio; el elegido (boceto_url) siempre está. Con una sola, la vista es la de siempre. */
+export function bocetoOptions(p: Prospect): string[] {
+  const list = (p.bocetos ?? []).filter((u) => /^https:\/\//.test(u));
+  if (hasBoceto(p) && !list.includes(p.boceto_url)) list.unshift(p.boceto_url);
+  return [...new Set(list)];
+}
+
 /** Comando para hacer el boceto en la compu (Claude Code, carpeta clips). */
 export const bocetoCommand = (p: Prospect) => `/boceto ${p.id} ${p.name}`;
 

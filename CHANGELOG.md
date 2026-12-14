@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.12 — 13/12/2026
+
+- **Varias opciones de boceto por negocio.** Si un negocio tiene más de un boceto, en el check «Boceto» aparecen «Opción 1», «Opción 2»… con «Ver» y «Elegir esta». La elegida es la que abre el link `/m/<código>` del mensaje. Con un solo boceto la vista queda igual que antes.
+- API: campo `bocetos` (todas las opciones) y `add_boceto` en `PATCH` para sumar una opción sin cambiar la elegida. `/boceto` lo usa con `node tools/publicar.mjs <id> opcion-2`.
+
 ## 1.11 — 13/12/2026
 
 Prospectos más simple, pensado como preparar una entrega para cada negocio:
