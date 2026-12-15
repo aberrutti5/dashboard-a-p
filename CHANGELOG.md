@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.16 — 15/12/2026
+
+- En Inicio, arriba a la derecha, «cima» pasa a decir «crisis de identidad»: un guiño mientras elegimos el nombre.
+- En la entrada, el logo de Cima llega al centro, se queda sin colores, se tambalea y se cae: murió. Detrás se abren las capas de colores como antes. La entrada dura 2,9 segundos.
+
 ## 1.15 — 14/12/2026
 
 - **Entrada nueva con el logo de Cima.** El logo sale de la esquina de arriba (donde está el logo del dashboard), llega al centro con una curva y un giro, sus bandas se separan y se abre en capas de colores (cian, magenta, amarillo y negro) que descubren el dashboard desde el centro. Dura 2,4 segundos.
