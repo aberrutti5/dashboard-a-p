@@ -376,6 +376,13 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .doc img { max-width: min(320px, 100%); height: auto; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
 
 /* ---------- Prospectos ---------- */
+/* Arriba a la derecha: recordatorio de /boceto y /revisar, arriba de los botones. */
+.head-side { display: grid; gap: 8px; justify-items: end; }
+.cmds { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cmd { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font: inherit; font-size: .82rem; cursor: pointer; }
+.cmd:hover { border-color: var(--muted); }
+.cmd code { font-weight: 600; color: var(--key); border-radius: 99px; padding: 1px 8px; }
+@media (max-width: 640px) { .head-side { justify-items: start; } .cmds { justify-content: flex-start; } }
 .row-gap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 a.btn { text-decoration: none; color: var(--ink); display: inline-flex; align-items: center; }
 a.btn.primary { color: var(--brand-ink); }

@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.20 — 15/12/2026
+
+- **Comandos a mano en Prospectos:** arriba a la derecha, sobre Plantillas y Agregar, están `/boceto` (hace el boceto de un negocio) y `/revisar` (lo revisa antes de mandarlo). Un clic copia el comando para pegarlo en Claude Code, en la carpeta bocetos.
+
 ## 1.19.1 — 15/12/2026
 
 - El logo vuelve a ser el de una sola onda (el que estaba con Cima), con el nombre Onda estudio. También en el ícono de la pestaña.
