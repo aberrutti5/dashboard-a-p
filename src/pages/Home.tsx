@@ -1,3 +1,4 @@
+import { Loading } from "../components/Loading";
 import ContextFeed from "../components/ContextFeed";
 import DriveError from "../components/DriveError";
 import { GoalItem } from "../components/GoalItem";
@@ -53,7 +54,7 @@ export default function Home() {
             <button className="btn small-btn" onClick={() => ga.setPanel("new")} aria-label="Nuevo objetivo">+</button>
           </span>
         </div>
-        {goals.loading && !goals.data && <p className="muted">Cargando…</p>}
+        {goals.loading && !goals.data && <Loading />}
         {(ga.error || goals.error) && <p className="alert">{ga.error || goals.error}</p>}
         {goals.data && !activeGoals.length && <p className="muted">No hay objetivos en curso. Agregá uno con +.</p>}
         <div className="goals">
@@ -67,7 +68,7 @@ export default function Home() {
           <h2>Tus tareas</h2>
           <Link to="/tareas">Ver todas</Link>
         </div>
-        {tasks.loading && <p className="muted">Cargando…</p>}
+        {tasks.loading && !tasks.data && <Loading />}
         {tasks.error && <p className="alert">{tasks.error}</p>}
         {!tasks.loading && mine.length === 0 && <p className="muted">No tenés tareas abiertas.</p>}
         <ul className="list">
@@ -154,7 +155,7 @@ function RecentDrive() {
         <h2>Último movimiento en Drive</h2>
         <a href={folderUrl(DRIVE.ideas)} target="_blank" rel="noreferrer">Abrir «ideas»</a>
       </div>
-      {state.loading && <p className="muted">Leyendo Drive…</p>}
+      {state.loading && <Loading label="Leyendo Drive…" />}
       <DriveError error={state.error} />
       <ul className="list">
         {state.data?.map((f) => (

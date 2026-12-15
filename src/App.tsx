@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useResource } from "./api";
 import { useAuth } from "./auth";
+import { Loading, RetryBadge } from "./components/Loading";
 import { OndaMark } from "./components/OndaMark";
 import { ShoreIntro } from "./components/ShoreIntro";
 import { DEMO } from "./config";
@@ -27,6 +28,7 @@ export default function App() {
       {/* Olas al entrar: al cargar la página y de nuevo al iniciar sesión. */}
       <ShoreIntro key={token ? "dentro" : "login"} />
       {token ? <Shell /> : <Login />}
+      <RetryBadge />
     </>
   );
 }
@@ -52,7 +54,7 @@ function Shell() {
       </div>
     );
   }
-  if (!me.data) return <div className="center muted">Cargando…</div>;
+  if (!me.data) return <div className="center"><Loading /></div>;
 
   return (
     <MeContext.Provider value={{ ...me.data, refreshMe: () => void me.reload() }}>

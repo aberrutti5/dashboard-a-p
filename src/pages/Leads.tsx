@@ -1,3 +1,4 @@
+import { Loading } from "../components/Loading";
 import { useState } from "react";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
@@ -46,7 +47,7 @@ export default function Leads() {
       </div>
 
       {(error || leads.error) && <p className="alert">{error || leads.error}</p>}
-      {leads.loading && !leads.data && <p className="muted">Cargando…</p>}
+      {leads.loading && !leads.data && <Loading />}
       {leads.data && !leads.data.length && (
         <div className="card empty-state">
           <h2>Todavía no llegó ninguna respuesta</h2>

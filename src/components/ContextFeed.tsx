@@ -1,3 +1,4 @@
+import { Loading } from "./Loading";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import DriveError from "./DriveError";
@@ -24,7 +25,7 @@ export default function ContextFeed({ projects }: { projects: Project[] | null }
         </h2>
         {newest && <span className="muted small">Último cambio {ago(newest)}</span>}
       </div>
-      {loading && <div className="card muted">Leyendo Drive…</div>}
+      {loading && <div className="card"><Loading label="Leyendo Drive…" /></div>}
       {error && <div className="card"><DriveError error={error} /></div>}
       {!loading && !error && !data?.length && <div className="card muted">No hay ningún CONTEXTO-….md en «ideas».</div>}
       <div className="feed-grid">

@@ -1,3 +1,4 @@
+import { Loading } from "../components/Loading";
 import { useState } from "react";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
@@ -74,7 +75,7 @@ export default function Goals() {
       </header>
 
       {(a.error || goals.error) && <p className="alert">{a.error || goals.error}</p>}
-      {goals.loading && !goals.data && <p className="muted">Cargando…</p>}
+      {goals.loading && !goals.data && <Loading />}
       {goals.data && !active.length && <p className="muted">No hay objetivos en curso.</p>}
 
       <div className="goals">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useApi } from "./api";
+import { useApi, withRetry } from "./api";
 import { DEMO } from "./config";
 import type { ProjectContext } from "./contexts";
 import { useAuth } from "./auth";
@@ -43,9 +43,18 @@ export function useDrive() {
   const image = useCallback(
     async (fileId: string): Promise<string> => {
       if (DEMO) return demoImage();
-      const r = await fetch(`/api/drive?image=${encodeURIComponent(fileId)}`, { headers: { Authorization: `Bearer ${token}` } });
-      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `Error ${r.status}`);
-      return URL.createObjectURL(await r.blob());
+      // Con los mismos reintentos que las demás lecturas (Drive a veces no responde a la primera).
+      const r = await withRetry<Blob | string>(async () => {
+        try {
+          const res = await fetch(`/api/drive?image=${encodeURIComponent(fileId)}`, { headers: { Authorization: `Bearer ${token}` } });
+          if (res.ok) return { status: res.status, data: await res.blob() };
+          return { status: res.status, data: ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Error ${res.status}` };
+        } catch {
+          return { status: 0, data: "Sin conexión con el servidor." };
+        }
+      });
+      if (typeof r.data === "string") throw new Error(r.data);
+      return URL.createObjectURL(r.data);
     },
     [token]
   );

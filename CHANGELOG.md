@@ -6,6 +6,12 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.22 — 15/12/2026
+
+- **Los errores pasajeros se arreglan solos.** Si al leer algo la base, Drive o el servidor no responden («Error interno», sin conexión, servidor despertando), el dashboard vuelve a pedirlo solo, con esperas de 1, 2, 3, 5, 8 y 11 segundos (unos 30 en total), en vez de mostrar el error enseguida. Mientras tanto se ve una ruedita y, abajo a la derecha, «Reconectando…». Recién si sigue fallando después de eso aparece el error, que avisa que se vuelve a intentar solo. Ya no hace falta recargar la página.
+- Vale para todo lo que se lee: tareas, objetivos, prospectos, respuestas, contextos e imágenes de Drive. Lo que se guarda no se reintenta solo, para no guardarlo dos veces.
+- «Cargando…» y «Leyendo Drive…» llevan una ruedita.
+
 ## 1.21.1 — 15/12/2026
 
 - Objetivos más simples: en vez del recuadro grande para crear uno, un botón **+** (en Inicio y en Objetivos) que abre un panel al costado. Tocando un objetivo, también en Inicio, se edita en el mismo panel.

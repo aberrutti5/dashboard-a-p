@@ -1,3 +1,4 @@
+import { Loading } from "../components/Loading";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useMe } from "../App";
@@ -95,7 +96,7 @@ export default function Tasks() {
       />
 
       {(error || tasks.error) && <p className="alert">{error || tasks.error}</p>}
-      {tasks.loading && !tasks.data && <p className="muted">Cargando…</p>}
+      {tasks.loading && !tasks.data && <Loading />}
 
       <div className="board">
         {TASK_STATUS.map((col) => {

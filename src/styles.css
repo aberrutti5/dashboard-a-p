@@ -504,3 +504,10 @@ button.goal-title:hover { text-decoration: underline; }
 .warn-text { color: var(--warn); }
 .goals-closed { justify-self: start; }
 .page > .goals + .goals-closed { margin-top: 4px; }
+
+/* Carga y reintentos (components/Loading.tsx). */
+.spinner { display: inline-block; flex: none; width: 15px; height: 15px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--muted) 35%, transparent); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading { display: flex; align-items: center; gap: 8px; }
+.retry-badge { position: fixed; right: 16px; bottom: 16px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: .85rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }

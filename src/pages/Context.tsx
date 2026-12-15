@@ -1,3 +1,4 @@
+import { Loading } from "../components/Loading";
 import DriveError from "../components/DriveError";
 import { useEffect, useMemo, useRef } from "react";
 import { Navigate, useParams } from "react-router-dom";
@@ -40,7 +41,7 @@ export default function ContextPage() {
     return () => urls.forEach((u) => u.startsWith("blob:") && URL.revokeObjectURL(u));
   }, [html, drive]);
 
-  if (contexts.loading) return <div className="page muted">Leyendo Drive…</div>;
+  if (contexts.loading) return <div className="page"><Loading label="Leyendo Drive…" /></div>;
   if (contexts.error) return <div className="page"><DriveError error={contexts.error} /></div>;
   if (!ctx) return <Navigate to="/" replace />;
 
@@ -60,7 +61,7 @@ export default function ContextPage() {
         </p>
         <p className="muted small">Solo lectura. Para editarlo, seguí las reglas de pull y push del CLAUDE.md.</p>
       </header>
-      {state.loading && <p className="muted">Leyendo Drive…</p>}
+      {state.loading && <Loading label="Leyendo Drive…" />}
       <DriveError error={state.error} />
       {ctx.duplicates && <p className="alert">Hay más de un {ctx.name} en Drive: se muestra el más reciente.</p>}
       {state.data && (

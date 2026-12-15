@@ -12,47 +12,98 @@ export class ApiError extends Error {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Esperas entre reintentos de una lectura que falla por algo pasajero: la base o Drive que no responden,
+ * un «Error interno», la red. Suman unos 30 segundos; recién ahí se muestra el error.
+ */
+export const RETRY_WAITS = [1000, 2000, 3000, 5000, 8000, 11000];
+
+/** Fallas que suelen arreglarse solas al volver a pedir (lo mismo que recargar la página). */
+const passing = (status: number) => status === 0 || status === 408 || status === 429 || status >= 500;
+
+// Cuántas lecturas están reintentando ahora: con alguna, se muestra «Reconectando…» (RetryBadge).
+let retrying = 0;
+const retryListeners = new Set<(n: number) => void>();
+const bumpRetrying = (d: number) => {
+  retrying += d;
+  retryListeners.forEach((fn) => fn(retrying));
+};
+
+/** true mientras alguna lectura está reintentando. */
+export function useRetrying() {
+  const [n, setN] = useState(retrying);
+  useEffect(() => {
+    retryListeners.add(setN);
+    return () => void retryListeners.delete(setN);
+  }, []);
+  return n > 0;
+}
+
+/**
+ * Lee con reintentos: `attempt` hace un pedido y devuelve `{ status, data }` (status 0 = sin conexión o
+ * respuesta rara). Si falla por algo pasajero, espera y vuelve a probar; si no, o al agotar las esperas, falla.
+ */
+export async function withRetry<T>(attempt: () => Promise<{ status: number; data: T }>, retry = true): Promise<{ status: number; data: T }> {
+  let counted = false;
+  try {
+    for (let i = 0; ; i++) {
+      const r = await attempt();
+      if (!retry || !passing(r.status) || i >= RETRY_WAITS.length) return r;
+      if (!counted) {
+        counted = true;
+        bumpRetrying(1);
+      }
+      await sleep(RETRY_WAITS[i]);
+    }
+  } finally {
+    if (counted) bumpRetrying(-1);
+  }
+}
+
+// Modo demo: con ?demo&fallas=3 las primeras 3 lecturas responden «Error interno», para probar los reintentos.
+let demoFailures = DEMO ? Number(new URLSearchParams(location.search).get("fallas") ?? 0) : 0;
+
 /** Devuelve una función para llamar a /api con el token de la sesión. */
 export function useApi() {
   const { token, expire } = useAuth();
   return useCallback(
     async <T,>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => {
-      if (DEMO) return demoApi(path, init) as T;
       const method = init.method ?? "GET";
-      // Las lecturas se reintentan si falla la red o el servidor está despertando (pasa al volver de la suspensión).
-      const waits = method === "GET" ? [1000, 3000] : [];
-      for (let attempt = 0; ; attempt++) {
-        let r: Response;
+      // Las lecturas se reintentan solas. Las escrituras no: si el servidor llegó a guardar, se haría dos veces.
+      const r = await withRetry<unknown>(async () => {
+        if (DEMO) {
+          await sleep(150);
+          if (method === "GET" && demoFailures > 0) {
+            demoFailures--;
+            return { status: 500, data: { error: "Error interno" } };
+          }
+          try {
+            return { status: 200, data: demoApi(path, init) };
+          } catch (e) {
+            return { status: 400, data: { error: (e as Error).message } };
+          }
+        }
+        let res: Response;
         try {
-          r = await fetch(`/api/${path}`, {
+          res = await fetch(`/api/${path}`, {
             method,
             headers: { Authorization: `Bearer ${token}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
             body: init.body ? JSON.stringify(init.body) : undefined,
           });
         } catch {
-          if (attempt < waits.length) {
-            await sleep(waits[attempt]);
-            continue;
-          }
-          throw new ApiError(0, "Sin conexión con el servidor. Se reintenta solo.");
+          return { status: 0, data: { error: "Sin conexión con el servidor." } };
         }
-        if (r.status >= 502 && r.status <= 504 && attempt < waits.length) {
-          await sleep(waits[attempt]);
-          continue;
-        }
-        const data = await r.json().catch(() => undefined);
+        const data = await res.json().catch(() => undefined);
         // Una respuesta «bien» que no es JSON (página de error, portal de un wifi) es un problema de conexión.
-        if (r.ok && data === undefined) {
-          if (attempt < waits.length) {
-            await sleep(waits[attempt]);
-            continue;
-          }
-          throw new ApiError(0, "El servidor respondió algo inesperado. Se reintenta solo.");
-        }
-        if (r.status === 401) expire();
-        if (!r.ok) throw new ApiError(r.status, (data as { error?: string } | undefined)?.error ?? `Error ${r.status}`);
-        return data as T;
-      }
+        if (res.ok && data === undefined) return { status: 0, data: { error: "El servidor respondió algo inesperado." } };
+        return { status: res.status, data };
+      }, method === "GET");
+
+      if (r.status === 401) expire();
+      if (r.status >= 200 && r.status < 300) return r.data as T;
+      const message = (r.data as { error?: string } | undefined)?.error ?? `Error ${r.status}`;
+      // Una lectura que siguió fallando después de los reintentos: se aclara que se va a volver a probar.
+      throw new ApiError(r.status, method === "GET" && passing(r.status) ? `${message.replace(/[.!?]?$/, ".")} No respondió en 30 segundos; se vuelve a intentar solo.` : message);
     },
     [token, expire]
   );

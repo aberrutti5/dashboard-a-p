@@ -1,3 +1,4 @@
+import { Loading } from "../components/Loading";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
@@ -142,7 +143,7 @@ export default function Prospects() {
       )}
 
       {(error || prospects.error) && <p className="alert">{error || prospects.error}</p>}
-      {prospects.loading && !prospects.data && <p className="muted">Cargando…</p>}
+      {prospects.loading && !prospects.data && <Loading />}
       {prospects.data && list.length === 0 && (
         <div className="card empty-state">
           <h2>No hay prospectos acá</h2>
