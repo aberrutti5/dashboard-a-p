@@ -1,7 +1,11 @@
 {
   "name": "dashboard-a-p",
   "private": true,
+<<<<<<< Updated upstream
   "version": "1.21.0",
+=======
+  "version": "1.20.1",
+>>>>>>> Stashed changes
   "type": "module",
   "scripts": {
     "dev": "vite",

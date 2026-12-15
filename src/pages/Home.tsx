@@ -1,8 +1,7 @@
 import ContextFeed from "../components/ContextFeed";
 import DriveError from "../components/DriveError";
 import { GoalItem } from "../components/GoalItem";
-import { useGoalSteps } from "./Goals";
-import { useState } from "react";
+import { GoalPanel, useGoalActions } from "./Goals";
 import { Link } from "react-router-dom";
 import { useMe } from "../App";
 import { useResource } from "../api";
@@ -18,8 +17,7 @@ export default function Home() {
   const leads = useResource<Lead[]>("leads");
   const projects = useResource<Project[]>("projects");
   const goals = useResource<Goal[]>("goals");
-  const [goalError, setGoalError] = useState<string | null>(null);
-  const step = useGoalSteps(goals, setGoalError);
+  const ga = useGoalActions(goals);
   const activeGoals = (goals.data ?? []).filter((g) => g.status === "activo");
 
   // Las tuyas y las de los dos. Orden: prioridad, primero las de los dos, después las que vencen antes.
@@ -50,14 +48,18 @@ export default function Home() {
       <section className="card">
         <div className="card-head">
           <h2>Objetivos</h2>
-          <Link to="/objetivos">{activeGoals.length ? "Ver todos" : "Agregar"}</Link>
+          <span className="row-gap">
+            <Link to="/objetivos">Ver todos</Link>
+            <button className="btn small-btn" onClick={() => ga.setPanel("new")} aria-label="Nuevo objetivo">+</button>
+          </span>
         </div>
         {goals.loading && !goals.data && <p className="muted">Cargando…</p>}
-        {(goalError || goals.error) && <p className="alert">{goalError || goals.error}</p>}
-        {goals.data && !activeGoals.length && <p className="muted">No hay objetivos en curso. <Link to="/objetivos">Agregá uno</Link>.</p>}
+        {(ga.error || goals.error) && <p className="alert">{ga.error || goals.error}</p>}
+        {goals.data && !activeGoals.length && <p className="muted">No hay objetivos en curso. Agregá uno con +.</p>}
         <div className="goals">
-          {activeGoals.map((g) => <GoalItem key={g.id} goal={g} onAdd={(n) => step(g, n)} />)}
+          {activeGoals.map((g) => <GoalItem key={g.id} goal={g} onAdd={(n) => ga.step(g, n)} onOpen={() => ga.setPanel(g)} />)}
         </div>
+        <GoalPanel state={ga.panel} onClose={() => ga.setPanel(null)} onSubmit={ga.submit} onDelete={ga.remove} />
       </section>
 
       <section className="card">

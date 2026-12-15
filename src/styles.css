@@ -502,5 +502,5 @@ button.goal-title:hover { text-decoration: underline; }
 .pill.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); font-weight: 600; }
 .danger-text { color: var(--danger); }
 .warn-text { color: var(--warn); }
-.new-goal { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
-.new-goal .wide { grid-column: 1 / -1; }
+.goals-closed { justify-self: start; }
+.page > .goals + .goals-closed { margin-top: 4px; }
