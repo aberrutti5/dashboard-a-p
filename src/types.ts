@@ -27,7 +27,43 @@ export type Task = {
   updated_at: string;
 };
 
-export type LeadStatus = "nuevo" | "contactado" | "en_conversacion" | "ganado" | "perdido" | "descartado";
+export type GoalStatus = "activo" | "cumplido" | "no_cumplido";
+/** Cómo se mide: "" = a mano; "contactados" = negocios marcados como contactados en Prospectos entre las dos fechas. */
+export type GoalMetric = "" | "contactados";
+
+export type Goal = {
+  id: number;
+  project_id: number | null;
+  title: string;
+  notes: string;
+  /** Meta numérica (ej. 10). Null = objetivo sin número: se cumple o no. */
+  target: number | null;
+  /** Avance cargado a mano (solo cuenta si metric es ""). */
+  progress: number;
+  metric: GoalMetric;
+  start_date: string;
+  due_date: string | null;
+  assignee: string | null;
+  status: GoalStatus;
+  /** Avance real: el contado solo o el cargado a mano. Lo calcula la API. */
+  current: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export const GOAL_STATUS: { id: GoalStatus; label: string }[] = [
+  { id: "activo", label: "En curso" },
+  { id: "cumplido", label: "Cumplido" },
+  { id: "no_cumplido", label: "No llegamos" },
+];
+
+export const GOAL_METRICS: { id: GoalMetric; label: string }[] = [
+  { id: "", label: "Lo cargo a mano" },
+  { id: "contactados", label: "Solo: negocios contactados en Prospectos" },
+];
+
+export type LeadStatus ="nuevo" | "contactado" | "en_conversacion" | "ganado" | "perdido" | "descartado";
 
 export type Lead = {
   id: number;

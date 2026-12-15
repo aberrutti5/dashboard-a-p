@@ -6,6 +6,13 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.20 — 15/12/2026
+
+- **Objetivos.** En Inicio, en lugar del carrusel de palabras, hay una sección «Objetivos» con los que están en curso: barra de avance («4 de 10»), hasta cuándo y cuántos días quedan. Se crean, editan, cierran (cumplido o no llegamos) y borran en la página nueva **Objetivos**, en la barra lateral.
+- Un objetivo puede contarse solo: «negocios contactados en Prospectos» suma cada negocio marcado como contactado («¿Lo enviaste?») entre la fecha de inicio y la límite. Si no, el avance se carga a mano con − y +.
+- API: `/api/goals` (ver IA.md).
+- Se saca el carrusel de palabras de Inicio (ya elegimos el nombre).
+
 ## 1.19.1 — 15/12/2026
 
 - El logo vuelve a ser el de una sola onda (el que estaba con Cima), con el nombre Onda estudio. También en el ícono de la pestaña.

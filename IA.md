@@ -11,7 +11,7 @@ Estas instrucciones son para Claude Code, Codex o cualquier IA que maneje las ta
 
 ## Datos
 
-Personas (`assignee`): `agustin`, `pancho`, `ambos` (de los dos) o `null` (sin asignar). `ambos` es solo para tareas.
+Personas (`assignee`): `agustin`, `pancho`, `ambos` (de los dos) o `null` (sin asignar). `ambos` es para tareas y objetivos.
 
 | Campo | Valores |
 |---|---|
@@ -73,6 +73,24 @@ Invoke-RestMethod "$api/tasks" -Method Patch -Headers $h -ContentType "applicati
 
 Invoke-RestMethod "$api/tasks?id=12" -Method Delete -Headers $h
 ```
+
+## Objetivos
+
+Metas con número y fecha, que se ven en Inicio y en **Objetivos** (ej.: «Contactar 10 personas esta semana», hasta el viernes).
+
+| Campo | Valores |
+|---|---|
+| `title` | Texto, 1 a 200 caracteres (obligatorio al crear) |
+| `target` | Meta numérica (`10`) o `null` (objetivo sin número: se cumple o no) |
+| `metric` | `""` (el avance se carga a mano, en `progress`) o `contactados` (cuenta solo los prospectos marcados como contactados entre `start_date` y `due_date`) |
+| `progress` | Avance a mano (solo si `metric` es `""`). En `PATCH`, `add: 1` o `add: -1` suma o resta uno |
+| `start_date` | `AAAA-MM-DD`; por defecto, hoy |
+| `due_date` | `AAAA-MM-DD` o `null` |
+| `assignee` | `agustin`, `pancho`, `ambos` o `null` |
+| `status` | `activo`, `cumplido`, `no_cumplido` |
+| `current` | Solo lectura: el avance real (el contado o el cargado a mano) |
+
+`GET /api/goals` (`?status=activo` para los en curso), `POST /api/goals`, `PATCH /api/goals` (`id` y los campos a cambiar), `DELETE /api/goals?id=3`.
 
 ## Prospectos (negocios para contactar)
 

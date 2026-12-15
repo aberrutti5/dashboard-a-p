@@ -123,6 +123,26 @@ alter table prospects add column if not exists message_ready_at timestamptz;
 -- Prospectos (1.12): varias opciones de boceto por negocio (links https). boceto_url es la elegida, la que va en el mensaje.
 alter table prospects add column if not exists bocetos          jsonb not null default '[]';
 
+-- Objetivos (1.20): metas con número y fecha (ej. contactar 10 negocios antes del viernes 18).
+-- metric: '' = el avance se carga a mano (progress); 'contactados' = cuenta solo los prospectos
+-- marcados como contactados entre start_date y due_date (hora de Uruguay).
+create table if not exists goals (
+  id          serial primary key,
+  project_id  integer references projects(id) on delete set null,
+  title       text not null check (length(title) between 1 and 200),
+  notes       text not null default '',
+  target      integer check (target is null or target between 1 and 100000),
+  progress    integer not null default 0 check (progress between 0 and 100000),
+  metric      text not null default '' check (metric in ('', 'contactados')),
+  start_date  date not null default (now() at time zone 'America/Montevideo')::date,
+  due_date    date,
+  assignee    text,
+  status      text not null default 'activo' check (status in ('activo', 'cumplido', 'no_cumplido')),
+  created_by  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
 -- Preparado para la próxima versión: configuración editable (ej. precios del cotizador).
 create table if not exists settings (
   key        text primary key,

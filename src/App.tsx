@@ -13,6 +13,7 @@ import Login from "./pages/Login";
 import Prospects from "./pages/Prospects";
 import Settings from "./pages/Settings";
 import Tasks from "./pages/Tasks";
+import Goals from "./pages/Goals";
 import { THEMES, useTheme, type Theme } from "./theme";
 import { personName, type Me } from "./types";
 
@@ -67,6 +68,7 @@ function Shell() {
           </div>
           <nav>
             <NavLink to="/" end>Inicio</NavLink>
+            <NavLink to="/objetivos">Objetivos</NavLink>
             <NavLink to="/tareas">Tareas</NavLink>
             <NavLink to="/prospectos">Prospectos</NavLink>
             <NavLink to="/respuestas">Respuestas del form</NavLink>
@@ -89,6 +91,7 @@ function Shell() {
           )}
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/objetivos" element={<Goals />} />
             <Route path="/tareas" element={<Tasks />} />
             <Route path="/prospectos" element={<Prospects />} />
             <Route path="/respuestas" element={<Leads />} />
