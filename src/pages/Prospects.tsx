@@ -13,6 +13,31 @@ import {
 
 type View = Phase | "descartado";
 
+// Recordatorio de los comandos de Claude Code (carpeta bocetos). Un clic copia el comando.
+const COMMANDS = [
+  { cmd: "/boceto", what: "hace el boceto de un negocio" },
+  { cmd: "/revisar", what: "lo revisa antes de mandarlo" },
+];
+
+function Commands() {
+  const [copied, setCopied] = useState<string | null>(null);
+  return (
+    <div className="cmds" aria-label="Comandos de Claude Code">
+      {COMMANDS.map((c) => (
+        <button
+          key={c.cmd}
+          className="cmd"
+          title={`Copiar ${c.cmd} para pegarlo en Claude Code, en la carpeta bocetos`}
+          onClick={async () => { await navigator.clipboard.writeText(c.cmd); setCopied(c.cmd); setTimeout(() => setCopied(null), 1500); }}
+        >
+          <code>{c.cmd}</code>
+          <span className="muted">{copied === c.cmd ? "copiado" : c.what}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Motivos de descarte: quedan en las notas. Un descartado no se vuelve a cargar (se detecta como repetido). */
 const DISCARD_REASONS = [
   "No le interesa",
@@ -81,9 +106,12 @@ export default function Prospects() {
     <div className="page wide">
       <header className="page-head row">
         <h1>Prospectos</h1>
-        <div className="row-gap">
-          <button className={`btn ${panel === "templates" ? "primary" : ""}`} onClick={() => setPanel(panel === "templates" ? "none" : "templates")}>Plantillas</button>
-          <button className={`btn ${panel === "add" ? "primary" : ""}`} onClick={() => setPanel(panel === "add" ? "none" : "add")}>Agregar</button>
+        <div className="head-side">
+          <Commands />
+          <div className="row-gap">
+            <button className={`btn ${panel === "templates" ? "primary" : ""}`} onClick={() => setPanel(panel === "templates" ? "none" : "templates")}>Plantillas</button>
+            <button className={`btn ${panel === "add" ? "primary" : ""}`} onClick={() => setPanel(panel === "add" ? "none" : "add")}>Agregar</button>
+          </div>
         </div>
       </header>
 
