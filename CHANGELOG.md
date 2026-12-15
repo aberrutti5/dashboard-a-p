@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.18 — 15/12/2026
+
+- **Tareas de los dos:** el responsable puede ser «Ambos». Esas tareas aparecen en «Tus tareas» de Agustín y de Pancho, con la etiqueta «Ambos», y en el filtro de cada uno en Tareas (más un filtro «Ambos»). Por la API: `assignee: "ambos"`.
+- «Tus tareas» en Inicio se ordena: primero la prioridad, dentro de la misma prioridad las de los dos, y después las que vencen antes.
+
 ## 1.17 — 15/12/2026
 
 - **Carrusel de palabras en Inicio**, para ver si se nos cae alguna idea de nombre: pasan todo el tiempo palabras al azar del Wikcionario en español (solo sustantivos y adjetivos, sin apellidos), en letra serif. Con el mouse encima se frena y un clic abre la definición. Si el Wikcionario no responde, usa una lista corta propia.

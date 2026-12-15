@@ -5,7 +5,7 @@ import { useApi, useResource } from "../api";
 import { NEW_PROJECT, NewProjectDialog } from "../components/NewProject";
 import { useContexts } from "../contexts";
 import { isOverdue, shortDate } from "../format";
-import { personName, PRIORITY, TASK_STATUS, type Project, type Task, type TaskStatus } from "../types";
+import { personName, PRIORITY, TASK_STATUS, type Project, type Task, type TaskStatus, BOTH, isFor } from "../types";
 
 type Filter = { project: number | "all"; person: string | "all" | "none" };
 
@@ -24,7 +24,7 @@ export default function Tasks() {
   const visible = (tasks.data ?? []).filter(
     (t) =>
       (filter.project === "all" || t.project_id === filter.project) &&
-      (filter.person === "all" || (filter.person === "none" ? !t.assignee : t.assignee === filter.person))
+      (filter.person === "all" || (filter.person === "none" ? !t.assignee : filter.person === BOTH ? t.assignee === BOTH : isFor(t.assignee, filter.person)))
   );
   const project = (id: number | null) => projects.data?.find((p) => p.id === id);
   const askNewProject = (then: (id: number) => void) => setNewProjectFor(() => then);
@@ -77,7 +77,7 @@ export default function Tasks() {
           </select>
           {filteredContext && <Link to={`/contexto/${filteredContext.key}`} className="small">Ver contexto</Link>}
           <div className="segmented" role="group" aria-label="Persona">
-            {[{ id: "all", label: "Todos" }, ...team.map((m) => ({ id: m.id, label: personName(m.id) })), { id: "none", label: "Sin asignar" }].map((o) => (
+            {[{ id: "all", label: "Todos" }, ...team.map((m) => ({ id: m.id, label: personName(m.id) })), { id: BOTH, label: "Ambos" }, { id: "none", label: "Sin asignar" }].map((o) => (
               <button key={o.id} className={filter.person === o.id ? "on" : ""} onClick={() => setFilter({ ...filter, person: o.id })}>
                 {o.label}
               </button>
@@ -259,6 +259,7 @@ function TaskEditor({ task, projects, team, onClose, onSave, onDelete, onNewProj
             <select value={draft.assignee ?? ""} onChange={(e) => set("assignee", e.target.value || null)}>
               <option value="">Sin asignar</option>
               {team.map((id) => <option key={id} value={id}>{personName(id)}</option>)}
+              <option value={BOTH}>Ambos</option>
             </select>
           </label>
           <label>Estado

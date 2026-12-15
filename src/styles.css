@@ -252,6 +252,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .tag { font-size: .72rem; font-weight: 600; color: var(--c); }
 .avatar { white-space: nowrap; font-size: .75rem; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .avatar.pancho { background: color-mix(in srgb, #8a4fd1 16%, transparent); color: #8a4fd1; }
+.avatar.ambos { background: color-mix(in srgb, var(--pop) 14%, transparent); color: var(--pop); }
 .avatar.none { background: none; color: var(--muted); border: 1px dashed var(--line); }
 
 .overlay { position: fixed; inset: 0; background: #0b1b2b66; display: flex; justify-content: flex-end; z-index: 10; }

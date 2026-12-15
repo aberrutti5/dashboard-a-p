@@ -69,7 +69,13 @@ export const LEAD_STATUS: { id: LeadStatus; label: string }[] = [
 
 export const PRIORITY = { 1: "Alta", 2: "Media", 3: "Baja" } as const;
 
-const NAMES: Record<string, string> = { agustin: "Agustín", pancho: "Pancho" };
+const NAMES: Record<string, string> = { agustin: "Agustín", pancho: "Pancho", ambos: "Ambos" };
+
+/** Valor de `assignee` para una tarea de los dos (solo en tareas). */
+export const BOTH = "ambos";
+
+/** Si la tarea le toca a esa persona: es suya o es de los dos. */
+export const isFor = (assignee: string | null, person: string) => assignee === person || assignee === BOTH;
 
 export const personName = (id: string | null | undefined) =>
   !id ? "Sin asignar" : NAMES[id] ?? id.charAt(0).toUpperCase() + id.slice(1);

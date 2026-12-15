@@ -8,7 +8,7 @@ import { DRIVE, FORM_URL, LINKS, folderUrl } from "../config";
 import { useContexts } from "../contexts";
 import { useAsync, useDrive, type DriveFile } from "../drive";
 import { ago, shortDate } from "../format";
-import { personName, PRIORITY, type Lead, type Project, type Task } from "../types";
+import { BOTH, isFor, personName, PRIORITY, type Lead, type Project, type Task } from "../types";
 
 export default function Home() {
   const { me } = useMe();
@@ -16,7 +16,16 @@ export default function Home() {
   const leads = useResource<Lead[]>("leads");
   const projects = useResource<Project[]>("projects");
 
-  const mine = (tasks.data ?? []).filter((t) => t.assignee === me.id && t.status !== "hecha");
+  // Las tuyas y las de los dos. Orden: prioridad, primero las de los dos, después las que vencen antes.
+  const mine = (tasks.data ?? [])
+    .filter((t) => isFor(t.assignee, me.id) && t.status !== "hecha")
+    .sort(
+      (a, b) =>
+        a.priority - b.priority ||
+        Number(b.assignee === BOTH) - Number(a.assignee === BOTH) ||
+        (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") ||
+        a.id - b.id
+    );
   const unassigned = (tasks.data ?? []).filter((t) => !t.assignee && t.status !== "hecha");
   const newLeads = (leads.data ?? []).filter((l) => l.status === "nuevo");
   const projectName = (id: number | null) => projects.data?.find((p) => p.id === id)?.name ?? "";
@@ -47,6 +56,7 @@ export default function Home() {
             <li key={t.id}>
               <span className={`dot p${t.priority}`} title={`Prioridad ${PRIORITY[t.priority]}`} />
               <span className="grow">{t.title}</span>
+              {t.assignee === BOTH && <span className="avatar ambos">Ambos</span>}
               <span className="muted small">{projectName(t.project_id)}</span>
               {t.due_date && <span className="pill">{shortDate(t.due_date)}</span>}
             </li>

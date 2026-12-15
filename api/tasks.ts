@@ -4,8 +4,12 @@ import { body, HttpError, intId, oneOf, route, str } from "./_lib/http.js";
 
 const STATUS = ["pendiente", "en_curso", "hecha"] as const;
 
+/** Una tarea puede ser de una persona, de las dos («ambos») o de nadie. */
+const BOTH = "ambos";
+
 function assignee(v: unknown): string | null {
   if (v === null || v === "") return null;
+  if (v === BOTH) return BOTH;
   if (typeof v !== "string" || !team().some((m) => m.id === v)) throw new HttpError(400, "Persona no válida");
   return v;
 }
@@ -22,7 +26,7 @@ function date(v: unknown): string | null {
 }
 
 export default route({
-  // Filtros opcionales: ?assignee=pancho (o "none" = sin asignar), ?status=pendiente, ?project_id=1
+  // Filtros opcionales: ?assignee=pancho (incluye las de «ambos»; "none" = sin asignar), ?status=pendiente, ?project_id=1
   GET: async (req) => {
     await requireMember(req);
     const where: string[] = [];
@@ -33,7 +37,8 @@ export default route({
     };
     const q = req.query;
     if (q.assignee === "none") where.push("assignee is null");
-    else if (typeof q.assignee === "string" && q.assignee) add("assignee = ?", assignee(q.assignee));
+    else if (q.assignee === BOTH) where.push(`assignee = '${BOTH}'`);
+    else if (typeof q.assignee === "string" && q.assignee) add(`(assignee = ? or assignee = '${BOTH}')`, assignee(q.assignee));
     if (typeof q.status === "string" && q.status) add("status = ?", oneOf(q.status, STATUS, "Estado"));
     if (typeof q.project_id === "string" && q.project_id) add("project_id = ?", intId(q.project_id, "Proyecto"));
     return query(

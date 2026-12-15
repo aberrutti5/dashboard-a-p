@@ -11,14 +11,14 @@ Estas instrucciones son para Claude Code, Codex o cualquier IA que maneje las ta
 
 ## Datos
 
-Personas (`assignee`): `agustin`, `pancho` o `null` (sin asignar).
+Personas (`assignee`): `agustin`, `pancho`, `ambos` (de los dos) o `null` (sin asignar). `ambos` es solo para tareas.
 
 | Campo | Valores |
 |---|---|
 | `title` | Texto, 1 a 200 caracteres (obligatorio al crear) |
 | `notes` | Texto libre, hasta 4000 caracteres |
 | `status` | `pendiente`, `en_curso`, `hecha` |
-| `assignee` | `agustin`, `pancho` o `null` |
+| `assignee` | `agustin`, `pancho`, `ambos` o `null` |
 | `priority` | `1` alta, `2` media (por defecto), `3` baja |
 | `due_date` | `AAAA-MM-DD` o `null` |
 | `project_id` | Id de `GET /api/projects`, o `null` |
@@ -30,7 +30,7 @@ Personas (`assignee`): `agustin`, `pancho` o `null` (sin asignar).
 | Quién soy y el equipo | `GET /api/me` |
 | Proyectos (para `project_id`) | `GET /api/projects` |
 | Crear proyecto | `POST /api/projects` con JSON: `name` (obligatorio) y, si tiene contexto, `context_file_name` (un `CONTEXTO-….md` de «ideas») y `drive_folder_id`. Sin esos dos queda sin contexto. Antes de crear uno, fijate que no exista ya con `GET /api/projects`. |
-| Listar tareas | `GET /api/tasks` (filtros opcionales: `?assignee=pancho`, `?assignee=none`, `?status=pendiente`, `?project_id=1`) |
+| Listar tareas | `GET /api/tasks` (filtros opcionales: `?assignee=pancho` (trae también las de `ambos`), `?assignee=ambos`, `?assignee=none`, `?status=pendiente`, `?project_id=1`) |
 | Crear | `POST /api/tasks` con JSON |
 | Editar | `PATCH /api/tasks` con JSON: `id` y solo los campos a cambiar |
 | Borrar | `DELETE /api/tasks?id=12` |
@@ -141,6 +141,7 @@ Al buscar negocios: califican los activos (buenas reseñas) sin web propia que f
 
 - Antes de crear, listá las tareas abiertas para no duplicar una que ya existe.
 - Para borrar o cambiar varias tareas a la vez, mostrá primero cuáles son y pedí confirmación.
+- «Para los dos» o «para ambos» → `assignee: "ambos"`.
 - «Asignale a Pancho» → `assignee: "pancho"`; «para mí» → el `id` de `GET /api/me`.
 - Fechas relativas («el viernes») → convertilas a `AAAA-MM-DD` según la fecha de hoy.
 - Al terminar, contá qué tareas creaste o cambiaste, con su `id`.

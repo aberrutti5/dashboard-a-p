@@ -17,6 +17,7 @@ const task = (id: number, project_id: number, title: string, status: Task["statu
 
 let tasks: Task[] = [
   task(1, 1, "Decidir el número de WhatsApp del proyecto", "pendiente", null, 1),
+  task(9, 1, "ELEGIR NOMBRE", "en_curso", "ambos", 1),
   task(2, 1, "Crear el correo del proyecto", "en_curso", "pancho", 1, "2026-12-12"),
   task(3, 1, "Publicar el cotizador con un link público", "pendiente", "agustin", 1, "2026-12-11"),
   task(4, 1, "Contactar las 8 peluquerías de Pocitos", "pendiente", "agustin", 2),
