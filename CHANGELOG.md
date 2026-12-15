@@ -6,15 +6,13 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
-<<<<<<< Updated upstream
+## 1.21.1 — 15/12/2026
+
+- Objetivos más simples: en vez del recuadro grande para crear uno, un botón **+** (en Inicio y en Objetivos) que abre un panel al costado. Tocando un objetivo, también en Inicio, se edita en el mismo panel.
+
 ## 1.21 — 15/12/2026
 
 - **Comandos a mano en Prospectos:** arriba a la derecha, sobre Plantillas y Agregar, están `/boceto` (hace el boceto de un negocio) y `/revisar` (lo revisa antes de mandarlo). Un clic copia el comando para pegarlo en Claude Code, en la carpeta bocetos.
-=======
-## 1.20.1 — 15/12/2026
-
-- Objetivos más simples: en vez del recuadro grande para crear uno, un botón **+** (en Inicio y en Objetivos) que abre un panel al costado. Tocando un objetivo, también en Inicio, se edita en el mismo panel.
->>>>>>> Stashed changes
 
 ## 1.20 — 15/12/2026
 
