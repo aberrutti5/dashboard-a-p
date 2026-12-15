@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.18.1 — 15/12/2026
+
+- El carrusel de palabras de Inicio muestra sobre todo sustantivos: entran todos los que llegan y solo uno de cada cinco adjetivos.
+
 ## 1.18 — 15/12/2026
 
 - **Tareas de los dos:** el responsable puede ser «Ambos». Esas tareas aparecen en «Tus tareas» de Agustín y de Pancho, con la etiqueta «Ambos», y en el filtro de cada uno en Tareas (más un filtro «Ambos»). Por la API: `assignee: "ambos"`.

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * Carrusel de palabras al azar, para ver si se nos cae alguna idea de nombre.
- * Las palabras salen del Wikcionario en español (sustantivos y adjetivos, sin apellidos ni nombres propios),
+ * Las palabras salen del Wikcionario en español (sobre todo sustantivos, algunos adjetivos; sin apellidos ni nombres propios),
  * pedidas directo desde el navegador. Pasan todo el tiempo; con el mouse encima se frena,
  * y un clic abre la definición.
  */
@@ -18,6 +18,9 @@ const FALLBACK = [
   "lumbre", "rumbo", "semilla", "colmena", "atlas", "nido", "chispa", "puente", "taller", "aurora", "bruma", "hilo",
 ];
 
+/** Qué parte de los adjetivos que llegan se muestra (los sustantivos se muestran todos). */
+const ADJECTIVE_SHARE = 0.2;
+
 /** Velocidad en píxeles por segundo. */
 const SPEED = 45;
 
@@ -25,9 +28,14 @@ async function fetchWords(): Promise<string[]> {
   const r = await fetch(API);
   if (!r.ok) throw new Error(String(r.status));
   const d = await r.json();
-  const pages: { title: string; categories?: unknown[] }[] = d?.query?.pages ?? [];
+  const pages: { title: string; categories?: { title: string }[] }[] = d?.query?.pages ?? [];
   return pages
-    .filter((p) => p.categories?.length)
+    // Más sustantivos que adjetivos: entran todos los sustantivos y solo una parte de los adjetivos.
+    .filter((p) => {
+      const cats = p.categories ?? [];
+      if (cats.some((c) => c.title.endsWith("Sustantivos"))) return true;
+      return cats.length > 0 && Math.random() < ADJECTIVE_SHARE;
+    })
     .map((p) => p.title)
     // Solo palabras sueltas en minúscula: deja afuera apellidos, siglas y frases.
     .filter((w) => /^[a-záéíóúüñ]{3,14}$/.test(w));
