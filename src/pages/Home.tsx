@@ -37,8 +37,8 @@ export default function Home() {
           <h1>Hola, {personName(me.id)}</h1>
           <p className="muted">{new Date().toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
-        {/* Guiño mientras elegimos el nombre de la marca, con la tipografía del logo. */}
-        <span className="wordmark">crisis de identidad</span>
+        {/* El nombre del estudio, con la tipografía del logo. */}
+        <span className="wordmark">onda estudio</span>
       </header>
 
       <WordCarousel />

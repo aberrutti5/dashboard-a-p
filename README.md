@@ -1,4 +1,4 @@
-# Dashboard de Agustín y Pancho
+# Onda estudio · dashboard de Agustín y Pancho
 
 Tablero interno para organizar los proyectos (páginas web, Roblox).
 

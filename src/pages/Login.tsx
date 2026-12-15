@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "../auth";
-import { CimaMark } from "../components/CimaMark";
+import { OndaMark } from "../components/OndaMark";
 import { DEMO } from "../config";
 import { personName } from "../types";
 
@@ -47,8 +47,8 @@ export default function Login({ message, action }: { message?: string; action?: 
   return (
     <div className="center">
       <div className="card login">
-        <span className="logo big"><CimaMark /></span>
-        <h1>Dashboard</h1>
+        <span className="logo big"><OndaMark /></span>
+        <h1>Onda estudio</h1>
         <p className="muted">Tareas, respuestas del cotizador y contextos de Agustín y Pancho.</p>
         {shown && <p className="alert">{shown}</p>}
         {action}

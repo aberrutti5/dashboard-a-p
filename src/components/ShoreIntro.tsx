@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { CimaMark } from "./CimaMark";
+import { OndaMark } from "./OndaMark";
 
 /** Cuánto dura la entrada (tiene que coincidir con los tiempos de .intro en styles.css). */
-const DURATION = 2900;
+const DURATION = 2400;
 
 /**
  * Capas que se abren desde el logo, de la de arriba (se abre primero) a la de abajo.
@@ -11,9 +11,8 @@ const DURATION = 2900;
 const LAYERS = ["k", "y", "m", "c", "bg"] as const;
 
 /**
- * Entrada: el logo de Estudio Cima llega desde la esquina de arriba (donde queda el logo del dashboard)
- * con una curva, pierde los colores y se cae (murió: estamos eligiendo otro nombre), y detrás se abren
- * capas con los colores del logo que descubren el dashboard.
+ * Entrada: el logo de Onda estudio llega desde la esquina de arriba (donde queda el logo del dashboard)
+ * con una curva, sus ondas se separan y se abre en capas con los colores del logo que descubren el dashboard.
  * Va encima de todo pero es opaca: el texto queda tapado o se ve entero, nunca a medias.
  * No bloquea clics. Con «reducir movimiento» no aparece.
  */
@@ -32,7 +31,7 @@ export function ShoreIntro() {
       {LAYERS.map((l) => <div key={l} className={`intro-layer ${l}`} />)}
       <div className="intro-fly-x">
         <div className="intro-fly-y">
-          <CimaMark className="intro-mark" />
+          <OndaMark className="intro-mark" />
         </div>
       </div>
     </div>

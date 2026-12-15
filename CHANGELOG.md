@@ -6,6 +6,12 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.19 — 15/12/2026
+
+- **El dashboard pasa a llamarse Onda estudio.** Arriba a la izquierda, en el inicio de sesión y en la pestaña dice «Onda estudio»; en Inicio, arriba a la derecha, «crisis de identidad» pasa a «onda estudio».
+- **Logo nuevo:** cuatro ondas (cian, magenta, amarillo y negro) en vez de la cima, en el cuadrito de arriba, en el inicio de sesión y en el ícono de la pestaña.
+- La entrada vuelve a abrirse desde el logo sin que se muera: llega desde la esquina, sus ondas se separan y se abren las capas de colores. Dura 2,4 segundos.
+
 ## 1.18.1 — 15/12/2026
 
 - El carrusel de palabras de Inicio muestra sobre todo sustantivos: entran todos los que llegan y solo uno de cada cinco adjetivos.

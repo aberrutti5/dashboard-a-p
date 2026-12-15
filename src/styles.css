@@ -7,7 +7,7 @@
   --brand: #1a1a1a;
   --brand-ink: #ffffff;
   --accent: #0087bd;
-  /* Colores del logo (Estudio Cima, antes Orilla): cian, magenta, amarillo y negro. */
+  /* Colores del logo (Onda estudio; antes Cima y Orilla): cian, magenta, amarillo y negro. */
   --cyan: #00aeef; --magenta: #ec008c; --yellow: #fff200; --key: #1a1a1a;
   --pop: #d1007c;
   --warn: #9a5b00;
@@ -87,11 +87,11 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 
 /* Login */
 .login { max-width: 380px; text-align: center; display: grid; gap: 12px; justify-items: center; padding: 32px; }
-/* Logo de Estudio Cima: siempre sobre blanco, como el ícono de la pestaña, así el negro se ve también en oscuro. */
+/* Logo de Onda estudio: siempre sobre blanco, como el ícono de la pestaña, así el negro se ve también en oscuro. */
 .logo { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 5px; border-radius: 9px; background: #fff; border: 1px solid var(--line); }
 .logo svg { width: 100%; height: 100%; display: block; }
 .logo.big { width: 52px; height: 52px; padding: 8px; border-radius: 14px; }
-/* «crisis de identidad» arriba a la derecha de Inicio, con la tipografía del logo (Fredoka). */
+/* «onda estudio» arriba a la derecha de Inicio, con la tipografía del logo (Fredoka). */
 .page-head.row.home-head { align-items: flex-start; }
 .wordmark { font-family: Fredoka, Inter, system-ui, sans-serif; font-weight: 500; font-size: 1.5rem; line-height: 1.1; letter-spacing: .03em; color: var(--key); white-space: nowrap; }
 
@@ -323,11 +323,10 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .reconnect .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .theme-select { width: auto; padding: 3px 6px; font-size: .82rem; }
 
-/* Entrada (ShoreIntro), 2,9 s:
-   0–0,75 s     el logo sale de la esquina de arriba a la izquierda (donde está el logo del dashboard) y llega al centro con una curva;
-   0,85–1,45 s  se le van los colores y las bandas se aflojan;
-   1,45–2,3 s   se tambalea y se cae: el logo murió (guiño a la «crisis de identidad» con el nombre);
-   1,5–2,8 s    detrás se abren las capas: el fondo, cian, magenta, amarillo y negro, cada una con un agujero que crece desde el centro.
+/* Entrada (ShoreIntro), 2,4 s:
+   0–0,75 s  el logo sale de la esquina de arriba a la izquierda (donde está el logo del dashboard) y llega al centro con una curva;
+   0,75–1 s  sus ondas se separan, como si se abriera;
+   1–2,3 s   se abre en capas: el fondo, cian, magenta, amarillo y negro, cada una con un agujero que crece desde el logo.
    Las capas son opacas: el texto de abajo queda tapado o se ve entero. */
 @property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
 .intro { position: fixed; inset: 0; z-index: 1000; pointer-events: none; overflow: hidden; }
@@ -337,11 +336,11 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
   mask-image: radial-gradient(circle at 50% 50%, transparent var(--r), #000 calc(var(--r) + .5px));
   animation: intro-open 1s cubic-bezier(.65, 0, .2, 1) forwards;
 }
-.intro-layer.bg { background: var(--bg); animation-delay: 1.5s; }
-.intro-layer.c { background: var(--cyan); animation-delay: 1.58s; }
-.intro-layer.m { background: var(--magenta); animation-delay: 1.66s; }
-.intro-layer.y { background: var(--yellow); animation-delay: 1.74s; }
-.intro-layer.k { background: #1a1a1a; animation-delay: 1.82s; }
+.intro-layer.bg { background: var(--bg); animation-delay: 1s; }
+.intro-layer.c { background: var(--cyan); animation-delay: 1.08s; }
+.intro-layer.m { background: var(--magenta); animation-delay: 1.16s; }
+.intro-layer.y { background: var(--yellow); animation-delay: 1.24s; }
+.intro-layer.k { background: #1a1a1a; animation-delay: 1.32s; }
 @keyframes intro-open { from { --r: 0px; } to { --r: 150vmax; } }
 /* Vuelo en curva: lo horizontal frena antes que lo vertical. Empieza en el logo del dashboard (31 px, 35 px). */
 .intro-fly-x { position: absolute; left: 0; top: 0; transform: translateX(31px); animation: intro-x .75s cubic-bezier(.2, .9, .3, 1) forwards; }
@@ -349,27 +348,22 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .intro-mark {
   display: block; width: 132px; height: 132px; margin: -66px 0 0 -66px; overflow: visible;
   transform: scale(.26) rotate(-24deg);
-  animation: intro-mark 2.3s forwards, intro-dead .6s ease-in .85s forwards;
+  animation: intro-mark 1.3s cubic-bezier(.3, .7, .3, 1) forwards;
 }
 @keyframes intro-x { to { transform: translateX(50vw); } }
 @keyframes intro-y { to { transform: translateY(50vh); } }
-/* Llega, se queda quieto mientras pierde los colores, se tambalea y se cae: el logo de Cima murió. */
 @keyframes intro-mark {
-  0% { transform: scale(.26) rotate(-24deg); animation-timing-function: cubic-bezier(.3, .7, .3, 1); }
-  25% { transform: scale(1.06) rotate(3deg); }
-  33%, 60% { transform: scale(1) rotate(0); animation-timing-function: ease-out; }
-  64% { transform: translateY(3px) rotate(-6deg); animation-timing-function: ease-in-out; }
-  68% { transform: translateY(2px) rotate(4deg); animation-timing-function: cubic-bezier(.55, 0, .9, .4); }
-  100% { transform: translateY(75vh) rotate(48deg) scale(.92); opacity: .9; }
+  0% { transform: scale(.26) rotate(-24deg); opacity: 1; }
+  58% { transform: scale(1.06) rotate(3deg); opacity: 1; }
+  75% { transform: scale(1) rotate(0); opacity: 1; }
+  100% { transform: scale(1.35) rotate(0); opacity: 0; }
 }
-/* Se le van los colores. */
-@keyframes intro-dead { to { filter: grayscale(1) brightness(.8) contrast(.75); } }
-/* Las bandas se aflojan y se hunden un poco, como si se desinflara. */
-.intro-mark .band { animation: intro-band .5s ease-in 1s forwards; }
-.intro-mark .c { --dy: 2.2px; }
-.intro-mark .m { --dy: 1.4px; }
-.intro-mark .y { --dy: .7px; }
-.intro-mark .k { --dy: 0px; }
+/* Las ondas se separan un poco, como si el logo se abriera, justo antes de las capas. */
+.intro-mark .band { animation: intro-band .45s cubic-bezier(.3, 0, .2, 1) .72s forwards; }
+.intro-mark .c { --dy: -2.4px; }
+.intro-mark .m { --dy: -.8px; }
+.intro-mark .y { --dy: .8px; }
+.intro-mark .k { --dy: 2.4px; }
 @keyframes intro-band { to { transform: translateY(var(--dy)); } }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
 
