@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.17 — 15/12/2026
+
+- **Carrusel de palabras en Inicio**, para ver si se nos cae alguna idea de nombre: pasan todo el tiempo palabras al azar del Wikcionario en español (solo sustantivos y adjetivos, sin apellidos), en letra serif. Con el mouse encima se frena y un clic abre la definición. Si el Wikcionario no responde, usa una lista corta propia.
+
 ## 1.16 — 15/12/2026
 
 - En Inicio, arriba a la derecha, «cima» pasa a decir «crisis de identidad»: un guiño mientras elegimos el nombre.

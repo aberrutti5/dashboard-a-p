@@ -1,5 +1,6 @@
 import ContextFeed from "../components/ContextFeed";
 import DriveError from "../components/DriveError";
+import { WordCarousel } from "../components/WordCarousel";
 import { Link } from "react-router-dom";
 import { useMe } from "../App";
 import { useResource } from "../api";
@@ -30,6 +31,8 @@ export default function Home() {
         {/* Guiño mientras elegimos el nombre de la marca, con la tipografía del logo. */}
         <span className="wordmark">crisis de identidad</span>
       </header>
+
+      <WordCarousel />
 
       <section className="card">
         <div className="card-head">
