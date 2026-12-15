@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.19.1 — 15/12/2026
+
+- El logo vuelve a ser el de una sola onda (el que estaba con Cima), con el nombre Onda estudio. También en el ícono de la pestaña.
+
 ## 1.19 — 15/12/2026
 
 - **El dashboard pasa a llamarse Onda estudio.** Arriba a la izquierda, en el inicio de sesión y en la pestaña dice «Onda estudio»; en Inicio, arriba a la derecha, «crisis de identidad» pasa a «onda estudio».
