@@ -1,6 +1,6 @@
 // Datos de ejemplo para ver la interfaz sin Google ni base de datos (npm run dev → /?demo).
 // Nada de esto se usa en producción.
-import type { Lead, MessageTemplate, Project, Prospect, Task } from "./types";
+import type { Goal, Lead, MessageTemplate, Project, Prospect, Task } from "./types";
 
 const now = Date.now();
 const iso = (hoursAgo: number) => new Date(now - hoursAgo * 3600_000).toISOString();
@@ -57,6 +57,24 @@ let prospects: Prospect[] = [
 ];
 let demoOffers = ["Página web", "Herramienta para organizarse", "Automatización", "Chatbot de WhatsApp"];
 let demoChecklist: Record<string, boolean> = { portfolio: true };
+// Objetivos: el de contactar va de lunes a viernes de esta semana y se cuenta con los prospectos contactados.
+const weekDay = (n: number) => { const d = new Date(now); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const goal = (g: Partial<Goal> & Pick<Goal, "id" | "title">): Goal => ({
+  project_id: 1, notes: "", target: null, progress: 0, metric: "", start_date: weekDay(0), due_date: null, assignee: "ambos",
+  status: "activo", current: 0, created_by: "agustin", created_at: iso(5), updated_at: iso(1), ...g,
+});
+let goals: Goal[] = [
+  goal({ id: 1, title: "Contactar 10 personas esta semana", target: 10, metric: "contactados", start_date: weekDay(0), due_date: weekDay(4) }),
+  goal({ id: 2, title: "Hacer 5 bocetos", target: 5, progress: 3, due_date: weekDay(4), assignee: "pancho" }),
+  goal({ id: 3, title: "Elegir el nombre del estudio", status: "cumplido", due_date: weekDay(1) }),
+];
+const withCurrent = (g: Goal): Goal => ({
+  ...g,
+  current: g.metric === "contactados"
+    ? prospects.filter((p) => p.contacted_at && p.contacted_at.slice(0, 10) >= g.start_date && p.contacted_at.slice(0, 10) <= (g.due_date ?? "9999")).length
+    : g.progress,
+});
+
 let demoTemplates: MessageTemplate[] = [
   { id: "primero-es", label: "Primer mensaje", kind: "primero", lang: "es", text: "Hola, ¿qué tal? Soy {firma}, hago páginas web para comercios de Montevideo. {angulo} Les armé un boceto de cómo podría verse la suya: {boceto} ¿Qué te parece? Si no te interesa, decime y no te escribo más." },
   { id: "seguimiento-es", label: "Seguimiento", kind: "seguimiento", lang: "es", text: "Hola de nuevo, te escribo una sola vez más por si se te pasó el mensaje. Si te interesa ver el precio de una página para {negocio}, te paso el formulario. Si no, no te molesto más. ¡Gracias!" },
@@ -101,6 +119,24 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
       open_tasks: tasks.filter((t) => t.project_id === p.id && t.status !== "hecha").length,
       done_tasks: tasks.filter((t) => t.project_id === p.id && t.status === "hecha").length,
     }));
+  }
+  if (resource === "goals") {
+    if (method === "GET") return goals.map(withCurrent);
+    if (method === "POST") {
+      const g = goal({ ...(b as Partial<Goal>), id: ++nextId, title: String(b.title) });
+      goals = [g, ...goals];
+      return withCurrent(g);
+    }
+    if (method === "PATCH") {
+      const { add, ...changes } = b as Partial<Goal> & { add?: number };
+      goals = goals.map((g) => (g.id === b.id ? { ...g, ...changes, progress: Math.max(0, (changes.progress ?? g.progress) + (add ?? 0)), updated_at: new Date().toISOString() } : g));
+      return withCurrent(goals.find((g) => g.id === b.id)!);
+    }
+    if (method === "DELETE") {
+      const id = Number(new URLSearchParams(qs).get("id"));
+      goals = goals.filter((g) => g.id !== id);
+      return { ok: true };
+    }
   }
   if (resource === "tasks") {
     if (method === "GET") return tasks;

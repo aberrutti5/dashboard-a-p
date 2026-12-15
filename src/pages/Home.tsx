@@ -1,6 +1,8 @@
 import ContextFeed from "../components/ContextFeed";
 import DriveError from "../components/DriveError";
-import { WordCarousel } from "../components/WordCarousel";
+import { GoalItem } from "../components/GoalItem";
+import { useGoalSteps } from "./Goals";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMe } from "../App";
 import { useResource } from "../api";
@@ -8,13 +10,17 @@ import { DRIVE, FORM_URL, LINKS, folderUrl } from "../config";
 import { useContexts } from "../contexts";
 import { useAsync, useDrive, type DriveFile } from "../drive";
 import { ago, shortDate } from "../format";
-import { BOTH, isFor, personName, PRIORITY, type Lead, type Project, type Task } from "../types";
+import { BOTH, isFor, personName, PRIORITY, type Goal, type Lead, type Project, type Task } from "../types";
 
 export default function Home() {
   const { me } = useMe();
   const tasks = useResource<Task[]>("tasks");
   const leads = useResource<Lead[]>("leads");
   const projects = useResource<Project[]>("projects");
+  const goals = useResource<Goal[]>("goals");
+  const [goalError, setGoalError] = useState<string | null>(null);
+  const step = useGoalSteps(goals, setGoalError);
+  const activeGoals = (goals.data ?? []).filter((g) => g.status === "activo");
 
   // Las tuyas y las de los dos. Orden: prioridad, primero las de los dos, después las que vencen antes.
   const mine = (tasks.data ?? [])
@@ -41,7 +47,18 @@ export default function Home() {
         <span className="wordmark">onda estudio</span>
       </header>
 
-      <WordCarousel />
+      <section className="card">
+        <div className="card-head">
+          <h2>Objetivos</h2>
+          <Link to="/objetivos">{activeGoals.length ? "Ver todos" : "Agregar"}</Link>
+        </div>
+        {goals.loading && !goals.data && <p className="muted">Cargando…</p>}
+        {(goalError || goals.error) && <p className="alert">{goalError || goals.error}</p>}
+        {goals.data && !activeGoals.length && <p className="muted">No hay objetivos en curso. <Link to="/objetivos">Agregá uno</Link>.</p>}
+        <div className="goals">
+          {activeGoals.map((g) => <GoalItem key={g.id} goal={g} onAdd={(n) => step(g, n)} />)}
+        </div>
+      </section>
 
       <section className="card">
         <div className="card-head">
