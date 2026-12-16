@@ -2,7 +2,7 @@ import type { VercelRequest } from "@vercel/node";
 import { bearer, requireMember, team } from "./_lib/auth.js";
 import { query } from "./_lib/db.js";
 import { body, HttpError, intId, oneOf, route, str } from "./_lib/http.js";
-import { findPlace, placeDetails } from "./_lib/places.js";
+import { findPlace, placeDetails, placeLocation, type LatLng } from "./_lib/places.js";
 
 const STATUS = ["por_contactar", "contactado", "respondio", "interesado", "cliente", "descartado"] as const;
 const CHANNEL = ["", "whatsapp", "email", "instagram", "en_persona"] as const;
@@ -118,7 +118,53 @@ function details(v: unknown): Record<string, unknown> {
     summary: str(d.summary, 1000, "Resumen"),
     type: str(d.type, 80, "Tipo"),
     script: str(d.script, 3000, "Guion"),
+    location: latLng(d.location),
   };
+}
+
+/** Coordenadas guardadas del negocio (las completa la ruta de la fase 2). */
+// "for" es la búsqueda con la que se ubicó (nombre y dirección): si cambia la dirección, se vuelve a ubicar.
+function latLng(v: unknown): (LatLng & { for: string }) | undefined {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const lat = Number(o.lat), lng = Number(o.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+    ? { lat, lng, for: str(o.for, 400, "Ubicación") }
+    : undefined;
+}
+
+/**
+ * Coordenadas de varios prospectos, para la ruta de la fase 2. Usa las guardadas en details.location
+ * y las que faltan las pide a Google Places (por place_id o buscando nombre y dirección) y las guarda.
+ */
+async function locate(ids: number[]) {
+  const rows = await query<{ id: number; name: string; address: string; zone: string; place_id: string; details: Record<string, unknown> }>(
+    `select id, name, address, zone, place_id, details from prospects where id = any($1::int[])`,
+    [ids]
+  );
+  let lastError: unknown = null;
+  const out = await Promise.all(
+    rows.map(async (p) => {
+      const text = [p.name, p.address || p.zone, "Uruguay"].filter(Boolean).join(", ");
+      const saved = latLng(p.details?.location);
+      if (saved && saved.for === text) return { id: p.id, location: { lat: saved.lat, lng: saved.lng } };
+      try {
+        const g = await placeLocation(p.place_id, text);
+        if (!g) return { id: p.id, location: null };
+        await query(
+          `update prospects set details = details || jsonb_build_object('location', $2::jsonb),
+             place_id = case when place_id = '' then $3 else place_id end where id = $1`,
+          [p.id, JSON.stringify({ ...g.location, for: text }), g.place_id]
+        );
+        return { id: p.id, location: g.location };
+      } catch (e) {
+        lastError = e;
+        return { id: p.id, location: null };
+      }
+    })
+  );
+  // Si no se pudo ubicar ninguno por un error (ej. falta la clave de Google), mostrar ese error.
+  if (lastError && out.every((x) => !x.location)) throw lastError;
+  return out;
 }
 
 /** Campos editables: columna → cómo se valida. */
@@ -226,6 +272,10 @@ export default route({
   // ?templates=1 → plantillas de mensaje. Sin parámetros → todos los prospectos.
   GET: async (req) => {
     await requireMember(req);
+    if (typeof req.query.locate === "string") {
+      const ids = [...new Set(req.query.locate.split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 60);
+      return ids.length ? locate(ids) : [];
+    }
     if (req.query.checklist) {
       const [row] = await query<{ value: Record<string, boolean> }>(`select value from settings where key = $1`, [CHECKLIST_KEY]);
       return row?.value ?? {};

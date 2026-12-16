@@ -18,3 +18,9 @@ export const LINKS = [
   { label: "Repo del cotizador / form", url: "https://github.com/aberrutti5/cotizador-paginas-web", hint: "GitHub" },
   { label: "Repo del dashboard", url: "https://github.com/aberrutti5/dashboard-a-p", hint: "GitHub" },
 ];
+
+/** De dónde sale cada uno en la ruta de la fase 2. */
+export const ROUTE_START: Record<string, { label: string; lat: number; lng: number }> = {
+  agustin: { label: "Mirador de la Tahona", lat: -34.7764512, lng: -55.9640148 },
+  pancho: { label: "Salida de Pancho", lat: -34.8038187, lng: -55.8998702 },
+};

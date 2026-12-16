@@ -114,3 +114,23 @@ export async function placeDetails(id: string): Promise<PlaceInfo> {
       })),
   };
 }
+
+export type LatLng = { lat: number; lng: number };
+
+/** Coordenadas del negocio: por su id de lugar o, si no tiene, buscándolo por nombre y dirección. */
+export async function placeLocation(placeId: string, text: string): Promise<{ place_id: string; location: LatLng } | null> {
+  type Loc = { id?: string; location?: { latitude: number; longitude: number } };
+  let p: Loc | undefined;
+  if (placeId) {
+    p = await call<Loc>(`${BASE}/places/${encodeURIComponent(placeId)}`, { fieldMask: "id,location" });
+  } else {
+    const r = await call<{ places?: Loc[] }>(`${BASE}/places:searchText`, {
+      method: "POST",
+      fieldMask: "places.id,places.location",
+      body: JSON.stringify({ textQuery: text, languageCode: "es", regionCode: "UY", pageSize: 1 }),
+    });
+    p = r.places?.[0];
+  }
+  if (!p?.id || !p.location) return null;
+  return { place_id: p.id, location: { lat: p.location.latitude, lng: p.location.longitude } };
+}

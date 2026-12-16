@@ -536,3 +536,45 @@ button.goal-title:hover { text-decoration: underline; }
 .loading { display: flex; align-items: center; gap: 8px; }
 .retry-badge { position: fixed; right: 16px; bottom: 16px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: .85rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* Ruta para entregar (fase 2) */
+.icon-btn { display: inline-grid; place-items: center; padding: 8px 10px; color: var(--muted); }
+.icon-btn:hover:not(:disabled) { color: var(--ink); }
+.overlay:has(.route-panel) { justify-content: center; align-items: center; padding: 24px; }
+.panel.route-panel {
+  width: min(1180px, 100%); height: min(760px, 100%); padding: 0; gap: 0; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 100%; align-content: stretch; border-radius: var(--radius); border: 1px solid var(--line);
+}
+.route-map { position: relative; min-height: 0; background: var(--bg); display: grid; place-items: center; }
+.route-map > .route-canvas { position: absolute; inset: 0; background: var(--bg); }
+.route-error { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 500; }
+.route-side { display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 10px; padding: 20px; min-height: 0; border-left: 1px solid var(--line); }
+.route-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+.route-stops { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; display: grid; align-content: start; }
+.route-stop { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 6px 4px; border-radius: 8px; }
+.route-stop.start { grid-template-columns: auto 1fr; gap: 10px; }
+.route-stop div { display: grid; min-width: 0; }
+.route-stop strong { font-weight: 600; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route-stop.on { background: color-mix(in srgb, var(--pop) 8%, transparent); }
+.route-stop-main { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; min-width: 0; }
+.route-leg { grid-column: 1 / -1; padding-left: 13px; margin-left: 13px; border-left: 2px dotted color-mix(in srgb, var(--pop) 50%, transparent); font-size: .75rem; line-height: 1.9; }
+.route-go { text-align: center; text-decoration: none; }
+.rm-pin {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--surface); color: var(--ink); border: 2px solid var(--key); font: 700 .75rem/1 Inter, system-ui, sans-serif;
+  box-shadow: 0 1px 4px #0b1b2b33; transition: transform .15s, background .15s;
+}
+.rm-pin.on { background: var(--pop); border-color: var(--pop); color: #fff; transform: scale(1.18); }
+.rm-pin.start { background: var(--cyan); border-color: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cyan) 30%, transparent); }
+.route-canvas .rm-pin { cursor: pointer; }
+.route-canvas .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--muted); font-size: .68rem; }
+.route-canvas .maplibregl-ctrl-attrib a { color: var(--muted); }
+.route-canvas .maplibregl-ctrl-group { background: var(--surface); border: 1px solid var(--line); box-shadow: none; }
+.route-canvas .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
+:root[data-theme="dark"] .route-canvas .maplibregl-ctrl-icon { filter: invert(1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .route-canvas .maplibregl-ctrl-icon { filter: invert(1); } }
+@media (max-width: 820px) {
+  .overlay:has(.route-panel) { padding: 0; }
+  .panel.route-panel { grid-template-columns: 1fr; grid-template-rows: 50vh 1fr; height: 100%; border-radius: 0; }
+  .route-side { border-left: 0; border-top: 1px solid var(--line); }
+}

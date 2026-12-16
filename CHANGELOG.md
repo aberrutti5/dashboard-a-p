@@ -6,6 +6,14 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.25 — 16/12/2026
+
+- **Ruta para entregar.** En la fase 2, al lado de Plantillas, hay un botón chico con un mapa. Abre un mapa con los colores del dashboard (claro u oscuro) y el recorrido en auto por todos los que están listos para entregar, en el orden más corto: paradas numeradas, km y minutos entre cada una y el total. Tocando una parada se marca en el mapa; «Ver» abre el negocio. «Abrir en Google Maps» lleva el mismo recorrido a Maps para manejar (hasta 10 paradas).
+- Sale desde Mirador de la Tahona para Agustín y desde el punto de Pancho para Pancho.
+- Las ubicaciones salen de Google Places y quedan guardadas; si cambia la dirección se vuelve a buscar. Los que Google no encuentra aparecen abajo como «Sin ubicar».
+- Mapa: OpenFreeMap (OpenStreetMap). Recorrido: OSRM. Ninguno necesita clave; si el de rutas no responde, ordena por cercanía en línea recta.
+- API: `GET /api/prospects?locate=…` (ver IA.md).
+
 ## 1.24 — 15/12/2026
 
 - **Preparar la entrega, en pasos.** Ahora son cinco y se abre solo el que toca; los hechos quedan en una línea con ✓ y un resumen («WhatsApp», «Mandable con ajustes · 16 dic.», «Página web»), y se pueden volver a abrir tocándolos.

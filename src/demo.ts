@@ -54,6 +54,14 @@ let prospects: Prospect[] = [
   prospect(2, { name: "Lehiner´s", phone: "094 482 455", rating: 5, reviews: 118, status: "contactado", contacted_at: iso(80), next_followup: ymd(0), mockup_views: 2, mockup_last_view: iso(3), angle: "Vi que Lehiner´s tiene 5 estrellas con más de 100 reseñas en Google, pero no tiene página web." }),
   prospect(3, { name: "KADIN Peluquería", boceto_url: "https://example.com/kadin", offers: ["Página web", "Chatbot de WhatsApp"], message_ready_at: iso(2), phone: "2706 8004", instagram: "kadinuruguay", channel: "instagram", rating: 4.7, reviews: 647, web_status: "solo_redes", angle: "Vi que KADIN tiene casi 650 reseñas en Google, y quien los busca ahí termina solo en Instagram." }),
   prospect(4, { name: "Freak Estilistas", phone: "2624 3874", channel: "en_persona", rating: 4.8, reviews: 128, web_status: "web_rota", website: "freakestilistas.wixsite.com", status: "contactado", contacted_at: iso(200), followed_up_at: iso(100), next_followup: ymd(-1) }),
+  ...([
+    [6, "Barbería Lagomar", "Av. Giannattasio km 20, Lagomar", -34.8312, -55.9705],
+    [7, "Estética Solymar", "Av. Gral. Rivera, Solymar", -34.8236, -55.9450],
+    [8, "Peluquería El Pinar", "Av. Pérez Butler, El Pinar", -34.7945, -55.8890],
+    [9, "Nails Shangrilá", "Calle Racine, Shangrilá", -34.8551, -56.0160],
+  ] as const).map(([id, name, address, lat, lng]) =>
+    prospect(id, { name, address, zone: "Ciudad de la Costa", channel: "en_persona", boceto_url: `https://example.com/${id}`, offers: ["Página web"], message_ready_at: iso(1),
+      review: "**Veredicto: Mandable.**", review_at: iso(1), details: { location: { lat, lng, for: "" } } })),
   prospect(5, { name: "Café Rambla", category: "Café", zone: "Punta Carretas", phone: "099 111 222", rating: 4.6, reviews: 310, status: "interesado", source: "ia", source_detail: "Claude en Chrome · cafés en Punta Carretas", created_at: iso(5) }),
 ];
 let demoOffers = ["Página web", "Herramienta para organizarse", "Automatización", "Chatbot de WhatsApp"];
@@ -158,6 +166,8 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
   }
   if (resource === "prospects") {
     const q = new URLSearchParams(qs);
+    if (method === "GET" && q.get("locate"))
+      return q.get("locate")!.split(",").map(Number).map((id) => ({ id, location: prospects.find((p) => p.id === id)?.details.location ?? null }));
     if (method === "GET") return q.get("checklist") ? demoChecklist : q.get("offers") ? demoOffers : q.get("templates") ? demoTemplates : prospects;
     if (method === "PUT" && b.offers) return (demoOffers = b.offers as string[]);
     if (method === "PUT" && b.checklist) return (demoChecklist = b.checklist as Record<string, boolean>);

@@ -1,5 +1,5 @@
 import { Loading } from "../components/Loading";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
 import { ago, shortDate } from "../format";
@@ -14,6 +14,18 @@ import {
 } from "../types";
 
 type View = Phase | "descartado";
+
+// El mapa (Leaflet) se carga recién cuando se abre la ruta.
+const RouteMap = lazy(() => import("../components/RouteMap"));
+
+function MapIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z" />
+      <path d="M9 4v13.5M15 6.5V20" />
+    </svg>
+  );
+}
 
 // Recordatorio de los comandos de Claude Code (carpeta bocetos). Un clic copia el comando.
 const COMMANDS = [
@@ -61,6 +73,8 @@ export default function Prospects() {
   const [panel, setPanel] = useState<"none" | "add" | "templates">("none");
   const [openId, setOpenId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showRoute, setShowRoute] = useState(false);
+  const { me } = useMe();
 
   const all = prospects.data ?? [];
   const today = todayYmd();
@@ -111,6 +125,11 @@ export default function Prospects() {
         <div className="head-side">
           <Commands />
           <div className="row-gap">
+            {view === "lista" && (
+              <button className="btn icon-btn" onClick={() => setShowRoute(true)} title="Ruta para entregar" aria-label="Ruta para entregar" disabled={!list.length}>
+                <MapIcon />
+              </button>
+            )}
             <button className={`btn ${panel === "templates" ? "primary" : ""}`} onClick={() => setPanel(panel === "templates" ? "none" : "templates")}>Plantillas</button>
             <button className={`btn ${panel === "add" ? "primary" : ""}`} onClick={() => setPanel(panel === "add" ? "none" : "add")}>Agregar</button>
           </div>
@@ -118,6 +137,12 @@ export default function Prospects() {
       </header>
 
       <Checklist />
+
+      {showRoute && (
+        <Suspense fallback={null}>
+          <RouteMap prospects={list} me={me.id} onOpen={setOpenId} onClose={() => setShowRoute(false)} />
+        </Suspense>
+      )}
 
       {panel === "add" && (
         <AddProspect onCreated={(p) => { prospects.setData((xs) => [p, ...(xs ?? [])]); setOpenId(p.id); setPanel("none"); setView("preparar"); }} />
