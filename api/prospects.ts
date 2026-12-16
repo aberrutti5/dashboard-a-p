@@ -117,6 +117,7 @@ function details(v: unknown): Record<string, unknown> {
     description: str(d.description, 600, "Descripción"),
     summary: str(d.summary, 1000, "Resumen"),
     type: str(d.type, 80, "Tipo"),
+    script: str(d.script, 3000, "Guion"),
   };
 }
 

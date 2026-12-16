@@ -6,6 +6,19 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.24 — 15/12/2026
+
+- **Preparar la entrega, en pasos.** Ahora son cinco y se abre solo el que toca; los hechos quedan en una línea con ✓ y un resumen («WhatsApp», «Mandable con ajustes · 16 dic.», «Página web»), y se pueden volver a abrir tocándolos.
+  1. **Canal** (nuevo, primero): WhatsApp, Instagram, Email o En persona. Los que no se pueden usar con los datos cargados aparecen apagados (ej. sin celular no hay WhatsApp). Decide qué se prepara al final.
+  2. **Boceto**, como antes.
+  3. **Revisión** (nuevo, obligatorio): se marca sola cuando `/revisar` sube la revisión, salvo que pida rehacer el boceto. Botón «Copiar /revisar» y «Ver revisión».
+  4. **Qué ofrecerle**, como antes.
+  5. **Mensaje** (WhatsApp, Instagram; en email, con asunto) o **Guion** (en persona): un texto para decirlo con el boceto en el celular, armado con sus datos y editable. Se marca con «Listo».
+- Si se cambia el canal entre escrito y en persona, el mensaje vuelve a quedar sin marcar.
+- **Fase 2: un solo botón** para entregar por el canal elegido («Abrir WhatsApp con el mensaje», «Copiar el mensaje y abrir su Instagram», «Abrir el email»; en persona, «Cómo llegar», «Abrir el boceto» y «Ya fui»). Ya no hay que elegir el medio al final.
+- **Fase 3:** se ve la revisión del boceto y hay «Deshacer «contactado»» por si se marcó sin querer.
+- Los negocios nuevos arrancan sin canal (antes, WhatsApp por defecto).
+
 ## 1.23 — 15/12/2026
 
 - **Revisiones de los bocetos.** Cuando un boceto tiene una revisión subida con `/revisar`, en el check «Boceto» aparece una línea chica: «Revisado 15 dic. · Mandable con ajustes · Ver revisión». Al tocarla se abre la revisión completa en un panel al costado (se cierra con «Cerrar», Esc o tocando afuera).

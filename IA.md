@@ -119,11 +119,13 @@ Campos: `name`, `category` (rubro), `zone`, `address`, `phone`, `instagram` (sin
 | `status` | `por_contactar` (por defecto), `contactado`, `respondio`, `interesado`, `cliente`, `descartado` |
 | `boceto_url` | Link `https://` al boceto propio, hecho a mano para ese negocio. Es el primer check de la entrega. `/m/<mockup_code>` lleva ahí. Se carga con `PATCH {"id": 12, "boceto_url": "https://…"}` |
 | `bocetos` | Todas las opciones de boceto (links `https://`, hasta 10). `boceto_url` es la elegida. Para sumar una sin elegirla: `PATCH {"id": 12, "add_boceto": "https://…"}`. Al cambiar `boceto_url`, el link nuevo también queda entre las opciones |
-| `review` | Última revisión del boceto, en markdown (el `revision.md` completo que deja `/revisar`). Se ve en el check «Boceto». Se carga con `PATCH {"id": 12, "review": "# Revisión: …"}`; `review_at` se completa solo. Vacío la borra |
+| `review` | Última revisión del boceto, en markdown (el `revision.md` completo que deja `/revisar`). Es el paso «Revisión» de la entrega. Se carga con `PATCH {"id": 12, "review": "# Revisión: …"}`; `review_at` se completa solo. Vacío la borra |
 | `offers` | Qué ofrecerle, ej. `["Página web", "Chatbot de WhatsApp"]` (hasta 12). Segundo check de la entrega |
 | `message_ready` | Solo en `PATCH`: `true` marca el mensaje como listo (tercer check), `false` lo desmarca. Se ve como `message_ready_at` |
 
-**Fases** (las calcula el dashboard): 1 · Preparar entrega (`por_contactar` y falta alguno de los tres checks: boceto, oferta, mensaje), 2 · Lista para entregar (`por_contactar` con los tres), 3 · Contactado (cualquier otro estado salvo `descartado`).
+**Fases** (las calcula el dashboard): 1 · Preparar entrega (`por_contactar` y falta alguno de los cinco pasos), 2 · Lista para entregar (`por_contactar` con los cinco), 3 · Contactado (cualquier otro estado salvo `descartado`).
+
+**Los cinco pasos de la entrega, en orden:** 1 · canal (`channel` no vacío; decide si al final va un mensaje o un guion), 2 · boceto (`boceto_url`), 3 · revisión (`review` cargado y que su veredicto no sea «Rehacer»), 4 · qué ofrecerle (`offers`), 5 · mensaje o, si `channel` es `en_persona`, guion (`message_ready`). El guion propio va en `details.script` (si está vacío, el dashboard arma uno con sus datos). En email, el asunto lo arma el dashboard.
 
 Los repetidos (mismo `maps_url`, mismo teléfono, o mismo nombre y zona) no se cargan. Quien carga queda en `created_by`.
 

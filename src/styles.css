@@ -475,6 +475,23 @@ a.btn.primary { color: var(--brand-ink); }
 .chip:hover { border-color: var(--muted); }
 .chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
 .chip-add input { width: 110px; border-radius: 99px; padding: 4px 12px; font-size: .85rem; border-style: dashed; }
+/* Pasos de la entrega (1.24): uno abierto por vez; los hechos en una línea con ✓. */
+.dsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dstep { border: 1px solid var(--line); border-radius: 10px; }
+.dstep.done { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+.dstep.current { border-color: var(--accent); }
+.dstep-head { width: 100%; display: grid; grid-template-columns: 22px auto 1fr; align-items: center; gap: 10px; padding: 9px 12px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.dstep-head:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.dstep .tick { color: var(--muted); }
+.dstep.done .tick { background: var(--ok); border-color: var(--ok); color: #fff; }
+.dstep.current .tick { border-color: var(--accent); color: var(--accent); }
+.dstep-summary { color: var(--muted); font-size: .85rem; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dstep-body { display: grid; gap: 8px; padding: 0 12px 12px 44px; }
+.dstep-body p { margin: 0; }
+.dstep-body textarea { color: var(--ink); font-size: .92rem; }
+.dstep-body .chip:disabled { opacity: .45; cursor: not-allowed; }
+.message-preview { white-space: pre-wrap; font-size: .9rem; padding: 8px 10px; border-left: 3px solid var(--line); color: var(--muted); }
+.dstep-body .review-line { margin: 0; }
 .contact { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
 .contact.ready { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .contact .muted { margin: 0; }

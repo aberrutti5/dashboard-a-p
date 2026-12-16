@@ -101,13 +101,47 @@ export function bocetoOptions(p: Prospect): string[] {
 /** Comando para hacer el boceto en la compu (Claude Code, carpeta clips). */
 export const bocetoCommand = (p: Prospect) => `/boceto ${p.id} ${p.name}`;
 
-/** Lo que hay que tener listo para entregarle algo al negocio. Con los tres hechos, pasa a «Lista para entregar». */
+/** Comando para revisar el boceto antes de mandarlo (Claude Code, carpeta bocetos). */
+export const revisarCommand = (p: Prospect) => `/revisar ${p.id} ${p.name}`;
+
+/** "**Veredicto: Mandable con ajustes.**" → "Mandable con ajustes". */
+export const reviewVerdict = (md: string) => (md ?? "").match(/Veredicto:\s*\**\s*([^.*\n]+)/i)?.[1].trim() ?? "";
+
+/** La revisión de /revisar cuenta si existe y no pide rehacer el boceto. */
+export const reviewOk = (p: Prospect) => !!p.review?.trim() && !/rehacer/i.test(reviewVerdict(p.review));
+
+/** En persona no se manda un texto: se lleva un guion para decirlo. */
+export const spoken = (p: Prospect) => p.channel === "en_persona";
+
+/**
+ * Lo que hay que tener listo para entregarle algo al negocio, en orden. Con todo hecho, pasa a «Lista para entregar».
+ * Primero el canal, porque decide qué se prepara al final: un mensaje escrito o un guion para ir en persona.
+ */
 export function deliveryChecks(p: Prospect) {
   return [
+    { id: "canal", label: "Canal", done: !!p.channel },
     { id: "boceto", label: "Boceto", done: hasBoceto(p) },
+    { id: "revision", label: "Revisión", done: reviewOk(p) },
     { id: "oferta", label: "Qué ofrecerle", done: (p.offers ?? []).length > 0 },
-    { id: "mensaje", label: "Mensaje", done: !!p.message_ready_at },
+    { id: "mensaje", label: spoken(p) ? "Guion" : "Mensaje", done: !!p.message_ready_at },
   ];
+}
+
+/** Asunto del email de primer contacto. */
+export const emailSubject = (p: Prospect) => `Un boceto de página web para ${p.name}`;
+
+/** Guion para ir en persona: corto, para decirlo con el boceto abierto en el celular. Se puede editar y queda en details.script. */
+export function buildPitch(p: Prospect, signer: string): string {
+  const own = p.details?.script?.trim();
+  if (own) return own;
+  const angle = (p.angle.trim() || suggestAngle(p)).replace(/^Vi que/, "Vimos que");
+  return [
+    `Hola, ¿está el dueño o la persona encargada? Soy ${signer}, de Onda estudio: hacemos páginas web para comercios${p.zone ? ` de ${p.zone}` : ""}.`,
+    angle,
+    `Les armamos un boceto de cómo podría verse la página de ${p.name}, con sus fotos y sus reseñas. ¿Te lo muestro? Son dos minutos.`,
+    "(Mostrar el boceto en el celular y dejar que lo toque.)",
+    "Si te gusta, te paso el link por WhatsApp y lo seguimos hablando. Y si no te interesa, no pasa nada.",
+  ].join("\n\n");
 }
 
 export type Phase = "preparar" | "lista" | "contactado";

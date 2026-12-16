@@ -5,8 +5,8 @@ import { useApi, useResource } from "../api";
 import { ago, shortDate } from "../format";
 import { renderMarkdown } from "../markdown";
 import {
-  bocetoCommand, bocetoOptions, buildMessage, contactMeans, deliveryChecks, goodTimeToWrite, hasBoceto, instagramLink, mockupUrl, nextStep,
-  PHASES, phase, score, scoreDetail, todayYmd, waLink, waNumber, type Phase,
+  bocetoCommand, bocetoOptions, buildMessage, buildPitch, contactMeans, deliveryChecks, emailSubject, goodTimeToWrite, hasBoceto, instagramLink, mockupUrl, nextStep,
+  PHASES, phase, reviewOk, reviewVerdict, revisarCommand, score, scoreDetail, spoken, todayYmd, waLink, waNumber, type Phase,
 } from "../prospects";
 import {
   CHANNELS, personName, PROSPECT_STATUS, SOURCE_LABEL, WEB_STATUS,
@@ -148,7 +148,7 @@ export default function Prospects() {
       {prospects.data && list.length === 0 && (
         <div className="card empty-state">
           <h2>No hay prospectos acá</h2>
-          <p className="muted">{!all.length ? "Agregá el primero con «Agregar»." : view === "lista" ? "Cuando un negocio tenga boceto, oferta y mensaje, aparece acá." : "Probá con otra fase."}</p>
+          <p className="muted">{!all.length ? "Agregá el primero con «Agregar»." : view === "lista" ? "Cuando un negocio tenga canal, boceto revisado, oferta y mensaje, aparece acá." : "Probá con otra fase."}</p>
         </div>
       )}
 
@@ -281,7 +281,7 @@ function Detail({ p, templates, offers, onSaveOffers, onSave, onUpdated, onClose
           ) : ph !== null && (
             <>
               <Delivery p={p} templates={templates} offers={offers} onSaveOffers={onSaveOffers} onSave={onSave} />
-              <Contact p={p} templates={templates} kind="primero" ready={ph === "lista"} onSent={() => onSave({ action: "contactado" })} onSave={onSave} />
+              {ph === "lista" && <Deliver p={p} templates={templates} onSent={() => onSave({ action: "contactado" })} />}
             </>
           )}
         </>
@@ -290,14 +290,40 @@ function Detail({ p, templates, offers, onSaveOffers, onSave, onUpdated, onClose
   );
 }
 
-/** Preparar la entrega: boceto, qué ofrecerle y mensaje. Cada uno es un check. */
+/** Los canales para elegir primero, con lo que hace falta para usarlos. */
+const DELIVERY_CHANNELS: { id: Channel; label: string; needs: (p: Prospect) => string }[] = [
+  { id: "whatsapp", label: "WhatsApp", needs: (p) => (waNumber(p.phone) ? "" : p.phone ? "Su teléfono es fijo: no tiene WhatsApp" : "Falta el celular (⚙)") },
+  { id: "instagram", label: "Instagram", needs: (p) => (p.instagram ? "" : "Falta el Instagram (⚙)") },
+  { id: "email", label: "Email", needs: (p) => (p.email ? "" : "Falta el email (⚙)") },
+  { id: "en_persona", label: "En persona", needs: () => "" },
+];
+const channelLabel = (c: Channel) => DELIVERY_CHANNELS.find((x) => x.id === c)?.label ?? "";
+
+/** Botón que copia un comando de Claude Code y avisa «Copiado». */
+function CopyCommand({ cmd, label }: { cmd: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button className="btn small-btn" title={`Pegalo en Claude Code, carpeta bocetos: ${cmd}`} onClick={async () => { await navigator.clipboard.writeText(cmd); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
+      {copied ? "Copiado" : label}
+    </button>
+  );
+}
+
+/**
+ * Preparar la entrega, en pasos: canal, boceto, revisión, qué ofrecerle y mensaje (o guion, si es en persona).
+ * Se abre solo el paso que toca; los hechos quedan en una línea con ✓ y se pueden volver a abrir.
+ */
 function Delivery({ p, templates, offers, onSaveOffers, onSave }: {
   p: Prospect; templates: MessageTemplate[]; offers: string[]; onSaveOffers: (next: string[]) => Promise<void>; onSave: Save;
 }) {
   const { me } = useMe();
-  const [copied, setCopied] = useState(false);
   const [adding, setAdding] = useState("");
-  const [c1, c2, c3] = deliveryChecks(p);
+  const checks = deliveryChecks(p);
+  const current = checks.find((c) => !c.done)?.id ?? null;
+  // null = se abre el paso que toca; "none" = todos cerrados; otro = el que se abrió a mano.
+  const [openStep, setOpenStep] = useState<string | null>(null);
+  const isOpen = (id: string) => (openStep === null ? current === id : openStep === id);
+  const done = (changes: Record<string, unknown>) => { setOpenStep(null); return onSave(changes); };
   const chosen = p.offers ?? [];
   const options = [...offers, ...chosen.filter((o) => !offers.includes(o))];
   const toggleOffer = (o: string) => void onSave({ offers: chosen.includes(o) ? chosen.filter((x) => x !== o) : [...chosen, o] });
@@ -311,57 +337,169 @@ function Delivery({ p, templates, offers, onSaveOffers, onSave }: {
     setAdding("");
   }
 
-  // El mensaje: el propio del negocio, o la plantilla con sus datos.
-  const built = buildMessage(p, "primero", templates, personName(me.id));
-  const [text, setText] = useState(p.message || built);
-  useEffect(() => setText(p.message || built), [p.message, built]);
-  const commit = () => { if (text.trim() !== (p.message || built).trim()) void onSave({ message: text.trim() === built.trim() ? "" : text }); };
+  // Lo último depende del canal: el mensaje (propio o de la plantilla) o, en persona, el guion.
+  const talk = spoken(p);
+  const built = talk ? buildPitch({ ...p, details: { ...p.details, script: "" } }, personName(me.id)) : buildMessage(p, "primero", templates, personName(me.id));
+  const saved = talk ? p.details?.script || built : p.message || built;
+  const [text, setText] = useState(saved);
+  useEffect(() => setText(saved), [saved]);
+  const changes = () => {
+    if (text.trim() === saved.trim()) return {};
+    const own = text.trim() === built.trim() ? "" : text;
+    return talk ? { details: { ...p.details, script: own } } : { message: own };
+  };
+  const commit = () => { const c = changes(); if (Object.keys(c).length) void onSave(c); };
+
+  const chooseChannel = (id: Channel) => {
+    if (id === p.channel) return void setOpenStep(null);
+    // Si cambia entre escrito y en persona, lo preparado al final ya no sirve: se vuelve a revisar.
+    const kindChanged = (id === "en_persona") !== talk;
+    void done({ channel: id, ...(kindChanged && p.message_ready_at ? { message_ready: false } : {}) });
+  };
+
+  const verdict = reviewVerdict(p.review);
+  const summary: Record<string, string> = {
+    canal: channelLabel(p.channel) || "Elegí por dónde llegarle",
+    boceto: hasBoceto(p) ? (bocetoOptions(p).length > 1 ? `${bocetoOptions(p).length} opciones` : "Hecho") : "Falta hacerlo",
+    revision: p.review ? `${verdict || "Revisado"}${p.review_at ? ` · ${shortDate(p.review_at)}` : ""}` : "Sin revisar",
+    oferta: chosen.join(", ") || "Marcá qué le venderías",
+    mensaje: p.message_ready_at ? "Listo" : talk ? "Lo que le vas a decir" : p.channel === "email" ? "Asunto y texto del email" : "El texto que le llega",
+  };
+
+  const body: Record<string, JSX.Element> = {
+    canal: (
+      <>
+        <div className="chips">
+          {DELIVERY_CHANNELS.map((c) => {
+            const missing = c.needs(p);
+            return (
+              <button key={c.id} className={`chip ${p.channel === c.id ? "on" : ""}`} aria-pressed={p.channel === c.id} disabled={!!missing && p.channel !== c.id} title={missing || undefined} onClick={() => chooseChannel(c.id)}>
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="muted small">
+          {waNumber(p.phone) ? "Tiene celular: WhatsApp es lo más directo." : p.phone ? `Solo tiene fijo (${p.phone}): en persona, o Instagram si tiene.` : "Sin teléfono cargado."}
+          {" "}Define qué se prepara al final: un mensaje escrito o un guion para decirlo en persona.
+        </p>
+      </>
+    ),
+    boceto: (
+      <>
+        <div className="row-gap">
+          {hasBoceto(p)
+            ? <a className="btn small-btn" href={`${mockupUrl(p)}?preview=1`} target="_blank" rel="noreferrer">Ver boceto</a>
+            : <CopyCommand cmd={bocetoCommand(p)} label="Copiar /boceto" />}
+        </div>
+        {bocetoOptions(p).length > 1 && <BocetoOptions p={p} onSave={onSave} />}
+        {!hasBoceto(p) && <p className="muted small">Al publicarlo, /boceto lo carga solo y se marca este paso.</p>}
+      </>
+    ),
+    revision: !hasBoceto(p) ? <p className="muted small">Primero el boceto.</p> : (
+      <>
+        {p.review ? <ReviewLine p={p} /> : <p className="muted small">Una segunda mirada antes de mandarlo: lo prueba en el celular y dice qué arreglar. Al terminar, /revisar la sube acá.</p>}
+        {p.review && !reviewOk(p) && <p className="muted small">La revisión pide rehacerlo: hacé otra opción con /boceto y volvé a revisarla.</p>}
+        <div className="row-gap"><CopyCommand cmd={revisarCommand(p)} label={p.review ? "Copiar /revisar de nuevo" : "Copiar /revisar"} /></div>
+      </>
+    ),
+    oferta: (
+      <div className="chips">
+        {options.map((o) => (
+          <button key={o} className={`chip ${chosen.includes(o) ? "on" : ""}`} onClick={() => toggleOffer(o)} aria-pressed={chosen.includes(o)}>{o}</button>
+        ))}
+        <form onSubmit={addOffer} className="chip-add">
+          <input value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="+ Otra" aria-label="Agregar otra cosa para ofrecer" maxLength={60} />
+        </form>
+      </div>
+    ),
+    mensaje: !p.channel ? <p className="muted small">Primero elegí el canal.</p> : (
+      <>
+        {p.channel === "email" && <p className="small"><span className="muted">Asunto:</span> {emailSubject(p)}</p>}
+        {p.message_ready_at
+          ? <p className="message-preview">{text}</p>
+          : <textarea rows={talk ? 9 : 5} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} aria-label={talk ? "Guion" : "Mensaje"} />}
+        {talk && <p className="muted small">Llevá el boceto abierto en el celular. Si le interesa, mandale el link por WhatsApp en el momento: así queda el contacto.</p>}
+        {p.channel === "instagram" && <p className="muted small">Si no te sigue, el mensaje le llega a «Solicitudes»: que el nombre del negocio esté al principio.</p>}
+        <div className="row-gap">
+          {p.message_ready_at
+            ? <button className="link" onClick={() => void onSave({ message_ready: false })}>Editar</button>
+            : <button className="btn primary small-btn" onClick={() => void done({ ...changes(), message_ready: true })}>Listo</button>}
+        </div>
+      </>
+    ),
+  };
 
   return (
     <section className="delivery">
       <h3>Preparar la entrega</h3>
-
-      <div className={`dcheck ${c1.done ? "done" : ""}`}>
-        <span className="tick" aria-hidden>{c1.done ? "✓" : ""}</span>
-        <strong>Boceto</strong>
-        {c1.done ? (
-          <a className="btn small-btn" href={`${mockupUrl(p)}?preview=1`} target="_blank" rel="noreferrer">Ver boceto</a>
-        ) : (
-          <button className="btn small-btn" title={`Pegalo en Claude Code, carpeta clips: ${bocetoCommand(p)}`} onClick={async () => { await navigator.clipboard.writeText(bocetoCommand(p)); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
-            {copied ? "Copiado" : "Copiar /boceto"}
-          </button>
-        )}
-        {bocetoOptions(p).length > 1 && <BocetoOptions p={p} onSave={onSave} />}
-        {p.review && <ReviewLine p={p} />}
-      </div>
-
-      <div className={`dcheck ${c2.done ? "done" : ""}`}>
-        <span className="tick" aria-hidden>{c2.done ? "✓" : ""}</span>
-        <strong>Qué ofrecerle</strong>
-        <div className="chips">
-          {options.map((o) => (
-            <button key={o} className={`chip ${chosen.includes(o) ? "on" : ""}`} onClick={() => toggleOffer(o)} aria-pressed={chosen.includes(o)}>{o}</button>
-          ))}
-          <form onSubmit={addOffer} className="chip-add">
-            <input value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="+ Otra" aria-label="Agregar otra cosa para ofrecer" maxLength={60} />
-          </form>
-        </div>
-      </div>
-
-      <div className={`dcheck ${c3.done ? "done" : ""}`}>
-        <span className="tick" aria-hidden>{c3.done ? "✓" : ""}</span>
-        <strong>Mensaje</strong>
-        <label className="check inline">
-          <input type="checkbox" checked={c3.done} onChange={(e) => void onSave({ message_ready: e.target.checked })} /> Listo
-        </label>
-        {!c3.done && <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />}
-      </div>
+      <ol className="dsteps">
+        {checks.map((c, i) => {
+          const open = isOpen(c.id);
+          return (
+            <li key={c.id} className={`dstep ${c.done ? "done" : ""} ${open ? "open" : ""} ${current === c.id ? "current" : ""}`}>
+              <button className="dstep-head" aria-expanded={open} onClick={() => setOpenStep(open ? "none" : c.id)}>
+                <span className="tick" aria-hidden>{c.done ? "✓" : i + 1}</span>
+                <strong>{c.label}</strong>
+                <span className="dstep-summary">{summary[c.id]}</span>
+              </button>
+              {open && <div className="dstep-body">{body[c.id]}</div>}
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
 
-/** "**Veredicto: Mandable con ajustes.**" → "Mandable con ajustes". */
-const reviewVerdict = (md: string) => md.match(/Veredicto:\s*\**\s*([^.*\n]+)/i)?.[1].trim() ?? "";
+/** Fase 2: un solo botón para entregar por el canal elegido y confirmar que se hizo. */
+function Deliver({ p, templates, onSent }: { p: Prospect; templates: MessageTemplate[]; onSent: () => Promise<void> }) {
+  const { me } = useMe();
+  const [opened, setOpened] = useState(false);
+  const text = buildMessage(p, "primero", templates, personName(me.id));
+  const wa = waNumber(p.phone);
+  const talk = spoken(p);
+  const mapsUrl = p.maps_url || `https://www.google.com/maps/search/${encodeURIComponent([p.name, p.address || p.zone, "Uruguay"].filter(Boolean).join(", "))}`;
+
+  const go = async () => {
+    if (p.channel === "whatsapp" && wa) window.open(waLink(wa, text), "_blank", "noopener");
+    if (p.channel === "instagram") { await navigator.clipboard.writeText(text); window.open(instagramLink(p.instagram), "_blank", "noopener"); }
+    if (p.channel === "email") location.href = `mailto:${p.email}?subject=${encodeURIComponent(emailSubject(p))}&body=${encodeURIComponent(text)}`;
+    setOpened(true);
+  };
+  const action: Record<string, string> = {
+    whatsapp: "Abrir WhatsApp con el mensaje",
+    instagram: "Copiar el mensaje y abrir su Instagram",
+    email: "Abrir el email",
+  };
+
+  return (
+    <section className="contact ready">
+      <h3>Entregar {talk ? "en persona" : `por ${channelLabel(p.channel)}`}</h3>
+      {opened ? (
+        <div className="callout">
+          {talk ? "¿Fuiste y se lo mostraste?" : "¿Lo enviaste?"}
+          <div className="row-gap">
+            <button className="btn primary" onClick={async () => { await onSent(); setOpened(false); }}>Sí, listo</button>
+            <button className="btn" onClick={() => setOpened(false)}>Todavía no</button>
+          </div>
+        </div>
+      ) : talk ? (
+        <>
+          <p className="small">{[p.address, p.zone].filter(Boolean).join(" · ")}</p>
+          <div className="row-gap">
+            <a className="btn small-btn" href={mapsUrl} target="_blank" rel="noreferrer">Cómo llegar</a>
+            <a className="btn small-btn" href={mockupUrl(p)} target="_blank" rel="noreferrer">Abrir el boceto</a>
+            <button className="btn primary" onClick={() => setOpened(true)}>Ya fui</button>
+          </div>
+        </>
+      ) : (
+        <div className="row-gap"><button className="btn primary" onClick={() => void go()}>{action[p.channel] ?? "Contactar"}</button></div>
+      )}
+      {!goodTimeToWrite() && <p className="muted small">Fuera del horario comercial: mejor de lunes a viernes, de 9 a 19.</p>}
+    </section>
+  );
+}
 
 /** La revisión de /revisar, en una línea discreta debajo del boceto; un clic la abre en un panel. */
 function ReviewLine({ p }: { p: Prospect }) {
@@ -479,6 +617,12 @@ function AfterContact({ p, templates, onSave, step }: { p: Prospect; templates: 
           <button key={s.id} className={`chip ${p.status === s.id ? "on" : ""}`} onClick={() => p.status !== s.id && void onSave({ status: s.id })}>{s.label}</button>
         ))}
       </div>
+      {p.review && <ReviewLine p={p} />}
+      <p className="small">
+        <button className="link" onClick={() => void onSave({ status: "por_contactar", next_followup: null })} title="Por si se marcó como contactado sin querer. Vuelve a la fase 1 o 2, según lo que tenga listo.">
+          Deshacer «contactado»
+        </button>
+      </p>
     </section>
   );
 }
@@ -560,7 +704,7 @@ function Field({ label, value, onSave, multiline, rows = 2, hint }: {
 
 function AddProspect({ onCreated }: { onCreated: (p: Prospect) => void }) {
   const api = useApi();
-  const empty = { name: "", category: "", zone: "", phone: "", instagram: "", channel: "whatsapp" as Channel, web_status: "sin_web" as WebStatus, angle: "", maps_url: "" };
+  const empty = { name: "", category: "", zone: "", phone: "", instagram: "", channel: "" as Channel, web_status: "sin_web" as WebStatus, angle: "", maps_url: "" };
   const [f, setF] = useState(empty);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

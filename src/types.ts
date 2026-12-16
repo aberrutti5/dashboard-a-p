@@ -219,4 +219,6 @@ export type ProspectDetails = {
   description?: string;
   summary?: string;
   type?: string;
+  /** Guion propio para ir en persona (si está vacío se arma uno con sus datos). */
+  script?: string;
 };
