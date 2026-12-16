@@ -177,7 +177,7 @@ export default function Prospects() {
         </div>
       )}
 
-      <div className={`split ${open ? "has-detail" : ""}`}>
+      <div className={`split prospect-split ${open ? "has-detail" : ""}`}>
         {list.length > 0 && (
           <div className="table-wrap"><table className="table">
             <thead>
