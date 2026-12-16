@@ -158,6 +158,9 @@ export type Prospect = {
   boceto_at: string | null;
   offers: string[];
   bocetos: string[];
+  /** Última revisión del boceto (markdown de /revisar). Vacío = sin revisar. */
+  review: string;
+  review_at: string | null;
   message_ready_at: string | null;
   created_by: string | null;
   created_at: string;

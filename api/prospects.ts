@@ -155,6 +155,8 @@ const FIELDS: Record<string, (v: unknown) => unknown> = {
     if (!Array.isArray(v) || v.length > 10) throw new HttpError(400, "Opciones de boceto no válidas");
     return JSON.stringify([...new Set(v.map(bocetoUrl).filter(Boolean))]);
   },
+  // Última revisión del boceto (markdown del revision.md que deja /revisar). Vacío = sin revisar.
+  review: (v) => str(v, 30000, "Revisión"),
   place_id: (v) => str(v, 300, "Id de Google"),
   source_detail: (v) => str(v, 200, "Detalle del origen"),
   // Boceto propio (fase 2): link a la página hecha a mano para este negocio. Vacío = fase 1.
@@ -289,6 +291,7 @@ export default route({
       if (col in b) {
         params.push(check(b[col]));
         sets.push(`${col} = $${params.length}`);
+        if (col === "review") sets.push(`review_at = case when $${params.length} = '' then null else now() end`);
         // Fecha en que pasó a fase 2 (se mantiene si solo cambia el link; se borra si se quita).
         if (col === "boceto_url") {
           sets.push(`boceto_at = case when $${params.length} = '' then null else coalesce(boceto_at, now()) end`);

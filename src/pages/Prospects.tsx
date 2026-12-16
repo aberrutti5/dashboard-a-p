@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
 import { ago, shortDate } from "../format";
+import { renderMarkdown } from "../markdown";
 import {
   bocetoCommand, bocetoOptions, buildMessage, contactMeans, deliveryChecks, goodTimeToWrite, hasBoceto, instagramLink, mockupUrl, nextStep,
   PHASES, phase, score, scoreDetail, todayYmd, waLink, waNumber, type Phase,
@@ -331,6 +332,7 @@ function Delivery({ p, templates, offers, onSaveOffers, onSave }: {
           </button>
         )}
         {bocetoOptions(p).length > 1 && <BocetoOptions p={p} onSave={onSave} />}
+        {p.review && <ReviewLine p={p} />}
       </div>
 
       <div className={`dcheck ${c2.done ? "done" : ""}`}>
@@ -355,6 +357,41 @@ function Delivery({ p, templates, offers, onSaveOffers, onSave }: {
         {!c3.done && <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />}
       </div>
     </section>
+  );
+}
+
+/** "**Veredicto: Mandable con ajustes.**" → "Mandable con ajustes". */
+const reviewVerdict = (md: string) => md.match(/Veredicto:\s*\**\s*([^.*\n]+)/i)?.[1].trim() ?? "";
+
+/** La revisión de /revisar, en una línea discreta debajo del boceto; un clic la abre en un panel. */
+function ReviewLine({ p }: { p: Prospect }) {
+  const [open, setOpen] = useState(false);
+  const verdict = reviewVerdict(p.review);
+  const html = useMemo(() => (open ? renderMarkdown(p.review) : ""), [open, p.review]);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    addEventListener("keydown", esc);
+    return () => removeEventListener("keydown", esc);
+  }, [open]);
+  return (
+    <>
+      <p className="review-line muted small">
+        Revisado{p.review_at && ` ${shortDate(p.review_at)}`}{verdict && <> · {verdict}</>} ·{" "}
+        <button className="link" onClick={() => setOpen(true)}>Ver revisión</button>
+      </p>
+      {open && (
+        <div className="overlay" onClick={() => setOpen(false)}>
+          <div className="panel review-panel" role="dialog" aria-label={`Revisión de ${p.name}`} onClick={(e) => e.stopPropagation()}>
+            <div className="card-head">
+              <h2>Revisión</h2>
+              <button className="link" onClick={() => setOpen(false)} autoFocus>Cerrar</button>
+            </div>
+            <article className="doc" dangerouslySetInnerHTML={{ __html: html }} />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

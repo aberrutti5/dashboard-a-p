@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.23 — 15/12/2026
+
+- **Revisiones de los bocetos.** Cuando un boceto tiene una revisión subida con `/revisar`, en el check «Boceto» aparece una línea chica: «Revisado 15 dic. · Mandable con ajustes · Ver revisión». Al tocarla se abre la revisión completa en un panel al costado (se cierra con «Cerrar», Esc o tocando afuera).
+- API: campo `review` del prospecto (markdown) y `review_at`, que se completa solo (ver IA.md).
+
 ## 1.22 — 15/12/2026
 
 - **Los errores pasajeros se arreglan solos.** Si al leer algo la base, Drive o el servidor no responden («Error interno», sin conexión, servidor despertando), el dashboard vuelve a pedirlo solo, con esperas de 1, 2, 3, 5, 8 y 11 segundos (unos 30 en total), en vez de mostrar el error enseguida. Mientras tanto se ve una ruedita y, abajo a la derecha, «Reconectando…». Recién si sigue fallando después de eso aparece el error, que avisa que se vuelve a intentar solo. Ya no hace falta recargar la página.

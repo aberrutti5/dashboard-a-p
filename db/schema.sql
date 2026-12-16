@@ -123,6 +123,10 @@ alter table prospects add column if not exists message_ready_at timestamptz;
 -- Prospectos (1.12): varias opciones de boceto por negocio (links https). boceto_url es la elegida, la que va en el mensaje.
 alter table prospects add column if not exists bocetos          jsonb not null default '[]';
 
+-- Prospectos (1.23): la última revisión del boceto (el revision.md que deja /revisar), en markdown.
+alter table prospects add column if not exists review           text not null default '';
+alter table prospects add column if not exists review_at        timestamptz;
+
 -- Objetivos (1.20): metas con número y fecha (ej. contactar 10 negocios antes del viernes 18).
 -- metric: '' = el avance se carga a mano (progress); 'contactados' = cuenta solo los prospectos
 -- marcados como contactados entre start_date y due_date (hora de Uruguay).

@@ -35,13 +35,14 @@ const prospect = (id: number, o: Partial<Prospect>): Prospect => ({
   angle: "", message: "", status: "por_contactar", assignee: null, next_followup: null, notes: "", rating: null, reviews: null,
   address: "", maps_url: "", website: "", web_status: "sin_web", lang: "es", contacted_at: null, followed_up_at: null, lead_id: null,
   source: "importado", source_detail: "prospectos/peluquerias-pocitos-2026-12-10.md", created_by: "agustin",
-  details: {}, place_id: "", mockup_code: `demo${id}`, mockup_views: 0, mockup_last_view: null, boceto_url: "", boceto_at: null, offers: [], bocetos: [], message_ready_at: null,
+  details: {}, place_id: "", mockup_code: `demo${id}`, mockup_views: 0, mockup_last_view: null, boceto_url: "", boceto_at: null, offers: [], bocetos: [], message_ready_at: null, review: "", review_at: null,
   created_at: iso(48), updated_at: iso(48), ...o,
 });
 const ymd = (daysFromNow: number) => new Date(now + daysFromNow * 86_400_000).toISOString().slice(0, 10);
 
 let prospects: Prospect[] = [
-  prospect(1, { name: "Verlet", phone: "098 840 034", boceto_url: "https://example.com/verlet", bocetos: ["https://example.com/verlet", "https://example.com/verlet/opcion-2/"], offers: ["Página web"], rating: 4.9, reviews: 53, place_id: "demo", maps_url: "https://maps.google.com/?cid=1",
+  prospect(1, { name: "Verlet", phone: "098 840 034", boceto_url: "https://example.com/verlet", bocetos: ["https://example.com/verlet", "https://example.com/verlet/opcion-2/"], offers: ["Página web"], rating: 4.9, reviews: 53, place_id: "demo", review_at: iso(3),
+    review: "# Revisión: Verlet (verlet)\n15/12/2026 · revisó Agustín · boceto de Francisco\n\n**Veredicto: Mandable con ajustes.** La portada se reconoce al instante; falta aliviar el peso.\n\n## Arreglar antes de mandar\n1. **La página pesa 1,7 MB** (todo el index.html). Pasar las fotos a archivos.\n\n## Notas\n| Criterio | Nota | Por qué |\n|---|---|---|\n| Primer vistazo en el celular | 5 | Nombre, rubro y botón a la vista. |\n", maps_url: "https://maps.google.com/?cid=1",
     details: {
       type: "Peluquería", hours: ["lunes a viernes: 10:00–19:00", "sábado: 9:00–14:00"],
       photos: ["https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=70", "https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=600&q=70", "https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=600&q=70"],
