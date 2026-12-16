@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.27.1 — 16/12/2026
+
+- **Prospectos.** Al abrir un negocio en escritorio, la lista ocupa dos tercios del ancho disponible y la ficha derecha ocupa un tercio.
+
 ## 1.27 — 16/12/2026
 
 - **Archivar tareas.** Las hechas tienen un botón para archivarlas y la columna «Hecha» tiene «Archivar todas». En el editor de cualquier tarea también está «Archivar». Las archivadas salen del tablero y de Inicio sin borrarse: se ven con el botón **Archivadas** (arriba, al lado de los filtros) y se pueden desarchivar.
