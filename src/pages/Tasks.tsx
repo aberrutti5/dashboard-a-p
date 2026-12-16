@@ -5,10 +5,23 @@ import { useMe } from "../App";
 import { useApi, useResource } from "../api";
 import { NEW_PROJECT, NewProjectDialog } from "../components/NewProject";
 import { useContexts } from "../contexts";
-import { isOverdue, shortDate } from "../format";
+import { ago, isOverdue, shortDate } from "../format";
+import { byOrder, Priority } from "../components/Priority";
 import { personName, PRIORITY, TASK_STATUS, type Project, type Task, type TaskStatus, BOTH, isFor } from "../types";
 
 type Filter = { project: number | "all"; person: string | "all" | "none" };
+
+/** Dónde se va a soltar la tarea que se arrastra: columna y lugar dentro de ella. */
+type Drop = { status: TaskStatus; index: number };
+
+function ArchiveIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="4" width="18" height="5" rx="1.5" />
+      <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" />
+    </svg>
+  );
+}
 
 export default function Tasks() {
   const { me, team } = useMe();
@@ -21,6 +34,9 @@ export default function Tasks() {
   // Al crear un proyecto desde un selector, a quién avisarle el id nuevo.
   const [newProjectFor, setNewProjectFor] = useState<((id: number) => void) | null>(null);
   const contexts = useContexts();
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [drop, setDrop] = useState<Drop | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
 
   const visible = (tasks.data ?? []).filter(
     (t) =>
@@ -56,6 +72,38 @@ export default function Tasks() {
     }
   }
 
+  /** Suelta la tarea en una columna y lugar: guarda el estado y una posición entre las vecinas. */
+  function dropAt(id: number, to: Drop) {
+    const items = visible.filter((t) => t.status === to.status).sort(byOrder);
+    // El lugar se contó con la tarea arrastrada adentro: se descuenta si estaba antes.
+    const others = items.filter((t) => t.id !== id);
+    const index = to.index - items.slice(0, to.index).filter((t) => t.id === id).length;
+    const before = others[index - 1]?.position ?? null;
+    const after = others[index]?.position ?? null;
+    const position =
+      before !== null && after !== null ? (before + after) / 2
+      : before !== null ? before + 1000
+      : after !== null ? after - 1000
+      : 0;
+    const t = tasks.data?.find((x) => x.id === id);
+    // Si se soltó en el mismo lugar (ej. justo debajo de sí misma), no se guarda nada.
+    if (!t || (t.status === to.status && index === items.indexOf(t))) return;
+    void save(id, { status: to.status, position });
+  }
+
+  async function archive(ids: number[], archived = true) {
+    const before = tasks.data;
+    if (archived) tasks.setData((list) => list?.filter((t) => !ids.includes(t.id)) ?? null);
+    try {
+      await api("tasks", { method: "PATCH", body: { ids, archived } });
+      if (!archived) tasks.reload();
+      setError(null);
+    } catch (e) {
+      tasks.setData(before);
+      setError((e as Error).message);
+    }
+  }
+
   async function remove(id: number) {
     if (!confirm("¿Borrar esta tarea? No se puede deshacer.")) return;
     try {
@@ -77,6 +125,9 @@ export default function Tasks() {
             {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           {filteredContext && <Link to={`/contexto/${filteredContext.key}`} className="small">Ver contexto</Link>}
+          <button className={`btn small-btn archive-toggle ${showArchived ? "primary" : ""}`} onClick={() => setShowArchived(!showArchived)} title="Ver las tareas archivadas">
+            <ArchiveIcon /> {showArchived ? "Volver al tablero" : "Archivadas"}
+          </button>
           <div className="segmented" role="group" aria-label="Persona">
             {[{ id: "all", label: "Todos" }, ...team.map((m) => ({ id: m.id, label: personName(m.id) })), { id: BOTH, label: "Ambos" }, { id: "none", label: "Sin asignar" }].map((o) => (
               <button key={o.id} className={filter.person === o.id ? "on" : ""} onClick={() => setFilter({ ...filter, person: o.id })}>
@@ -87,45 +138,85 @@ export default function Tasks() {
         </div>
       </header>
 
-      <QuickAdd
+      {!showArchived && <QuickAdd
         projects={projects.data ?? []}
         defaultProject={filter.project === "all" ? projects.data?.[0]?.id ?? null : filter.project}
         defaultAssignee={filter.person === "all" ? me.id : filter.person === "none" ? null : filter.person}
         onAdd={create}
         onNewProject={askNewProject}
-      />
+      />}
 
       {(error || tasks.error) && <p className="alert">{error || tasks.error}</p>}
       {tasks.loading && !tasks.data && <Loading />}
 
+      {showArchived ? (
+        <Archived project={project} onRestore={(id) => archive([id], false)} />
+      ) : (
       <div className="board">
         {TASK_STATUS.map((col) => {
-          const items = visible.filter((t) => t.status === col.id);
+          const items = visible.filter((t) => t.status === col.id).sort(byOrder);
+          const line = (i: number) => dragId !== null && drop?.status === col.id && drop.index === i && <div className="drop-line" aria-hidden />;
           return (
             <section
               key={col.id}
-              className="column"
-              onDragOver={(e) => e.preventDefault()}
+              className={`column ${dragId !== null && drop?.status === col.id ? "drag-over" : ""}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                // Sobre la columna pero no sobre una tarea: al final.
+                if (drop?.status !== col.id || drop.index !== items.length) setDrop({ status: col.id, index: items.length });
+              }}
               onDrop={(e) => {
-                const id = Number(e.dataTransfer.getData("text/plain"));
-                if (id) void save(id, { status: col.id });
+                e.preventDefault();
+                const id = Number(e.dataTransfer.getData("text/plain")) || dragId;
+                if (id) dropAt(id, drop?.status === col.id ? drop : { status: col.id, index: items.length });
+                setDragId(null);
+                setDrop(null);
               }}
             >
-              <h2>{col.label} <span className="count">{items.length}</span></h2>
-              {items.map((t) => (
-                <TaskCard
+              <h2>
+                {col.label} <span className="count">{items.length}</span>
+                {col.id === "hecha" && items.length > 0 && (
+                  <button
+                    className="link col-action"
+                    title="Archivar todas las hechas que se ven"
+                    onClick={() => confirm(`¿Archivar ${items.length === 1 ? "la tarea hecha" : `las ${items.length} tareas hechas`}? Se pueden ver y desarchivar en «Archivadas».`) && void archive(items.map((t) => t.id))}
+                  >
+                    Archivar {items.length === 1 ? "" : "todas"}
+                  </button>
+                )}
+              </h2>
+              {items.map((t, i) => (
+                <div
                   key={t.id}
-                  task={t}
-                  project={project(t.project_id)}
-                  onOpen={() => setEditing(t)}
-                  onMove={(status) => save(t.id, { status })}
-                />
+                  className="task-slot"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const r = e.currentTarget.getBoundingClientRect();
+                    const index = i + (e.clientY > r.top + r.height / 2 ? 1 : 0);
+                    if (drop?.status !== col.id || drop.index !== index) setDrop({ status: col.id, index });
+                  }}
+                >
+                  {line(i)}
+                  <TaskCard
+                    task={t}
+                    project={project(t.project_id)}
+                    dragging={dragId === t.id}
+                    onDragStart={() => setDragId(t.id)}
+                    onDragEnd={() => { setDragId(null); setDrop(null); }}
+                    onOpen={() => setEditing(t)}
+                    onMove={(status) => save(t.id, { status })}
+                    onArchive={() => archive([t.id])}
+                  />
+                </div>
               ))}
-              {!items.length && <p className="muted small empty">Nada por acá</p>}
+              {line(items.length)}
+              {!items.length && dragId === null && <p className="muted small empty">Nada por acá</p>}
             </section>
           );
         })}
       </div>
+      )}
 
       {editing && (
         <TaskEditor
@@ -138,6 +229,7 @@ export default function Tasks() {
             setEditing(null);
           }}
           onDelete={() => remove(editing.id)}
+          onArchive={() => { void archive([editing.id]); setEditing(null); }}
           onNewProject={askNewProject}
         />
       )}
@@ -157,19 +249,27 @@ export default function Tasks() {
   );
 }
 
-function TaskCard({ task, project, onOpen, onMove }: { task: Task; project?: Project; onOpen: () => void; onMove: (s: TaskStatus) => void }) {
+function TaskCard({ task, project, dragging, onDragStart, onDragEnd, onOpen, onMove, onArchive }: {
+  task: Task; project?: Project; dragging: boolean; onDragStart: () => void; onDragEnd: () => void;
+  onOpen: () => void; onMove: (s: TaskStatus) => void; onArchive: () => void;
+}) {
   const idx = TASK_STATUS.findIndex((s) => s.id === task.status);
   return (
     <article
-      className={`task ${task.status === "hecha" ? "done" : ""}`}
+      className={`task prio-${task.priority} ${task.status === "hecha" ? "done" : ""} ${dragging ? "dragging" : ""}`}
       draggable
-      onDragStart={(e) => e.dataTransfer.setData("text/plain", String(task.id))}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", String(task.id));
+        e.dataTransfer.effectAllowed = "move";
+        onDragStart();
+      }}
+      onDragEnd={onDragEnd}
     >
       <button className="task-main" onClick={onOpen}>
         {project && <span className="tag" style={{ ["--c" as string]: project.color }}>{project.name}</span>}
         <span className="task-title">{task.title}</span>
         <span className="task-meta">
-          <span className={`dot p${task.priority}`} title={`Prioridad ${PRIORITY[task.priority]}`} />
+          <Priority p={task.priority} />
           <span className={`avatar ${task.assignee ?? "none"}`}>{personName(task.assignee)}</span>
           {task.due_date && (
             <span className={`pill ${task.status !== "hecha" && isOverdue(task.due_date) ? "danger" : ""}`}>{shortDate(task.due_date)}</span>
@@ -179,8 +279,51 @@ function TaskCard({ task, project, onOpen, onMove }: { task: Task; project?: Pro
       <div className="task-moves">
         {idx > 0 && <button className="link" onClick={() => onMove(TASK_STATUS[idx - 1].id)} aria-label="Mover a la izquierda">←</button>}
         {idx < TASK_STATUS.length - 1 && <button className="link" onClick={() => onMove(TASK_STATUS[idx + 1].id)} aria-label="Mover a la derecha">→</button>}
+        {task.status === "hecha" && <button className="link icon-link" onClick={onArchive} title="Archivar" aria-label="Archivar"><ArchiveIcon /></button>}
       </div>
     </article>
+  );
+}
+
+/** Las archivadas: no están en el tablero ni en Inicio. Se pueden desarchivar. */
+function Archived({ project, onRestore }: { project: (id: number | null) => Project | undefined; onRestore: (id: number) => Promise<void> }) {
+  const archived = useResource<Task[]>("tasks?archived=1");
+  const list = archived.data ?? [];
+  return (
+    <section className="card archived">
+      <div className="card-head">
+        <h2>Archivadas <span className="count">{list.length}</span></h2>
+        <span className="muted small">No aparecen en el tablero ni en Inicio.</span>
+      </div>
+      {archived.loading && !archived.data && <Loading />}
+      {archived.error && <p className="alert">{archived.error}</p>}
+      {archived.data && !list.length && <p className="muted">Todavía no hay tareas archivadas.</p>}
+      <ul className="archived-list">
+        {list.map((t) => {
+          const p = project(t.project_id);
+          return (
+            <li key={t.id}>
+              <div className="grow">
+                {p && <span className="tag" style={{ ["--c" as string]: p.color }}>{p.name}</span>}
+                <span className={`archived-title ${t.status === "hecha" ? "done" : ""}`}>{t.title}</span>
+                <span className="muted small">
+                  {TASK_STATUS.find((x) => x.id === t.status)?.label} · {personName(t.assignee)}{t.archived_at && ` · archivada ${ago(t.archived_at)}`}
+                </span>
+              </div>
+              <button
+                className="btn small-btn"
+                onClick={async () => {
+                  archived.setData((xs) => xs?.filter((x) => x.id !== t.id) ?? null);
+                  await onRestore(t.id);
+                }}
+              >
+                Desarchivar
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -218,8 +361,8 @@ function QuickAdd({ projects, defaultProject, defaultAssignee, onAdd, onNewProje
   );
 }
 
-function TaskEditor({ task, projects, team, onClose, onSave, onDelete, onNewProject }: {
-  task: Task; projects: Project[]; team: string[]; onClose: () => void; onSave: (c: Partial<Task>) => Promise<void>; onDelete: () => void;
+function TaskEditor({ task, projects, team, onClose, onSave, onDelete, onArchive, onNewProject }: {
+  task: Task; projects: Project[]; team: string[]; onClose: () => void; onSave: (c: Partial<Task>) => Promise<void>; onDelete: () => void; onArchive: () => void;
   onNewProject: (then: (id: number) => void) => void;
 }) {
   const [draft, setDraft] = useState(task);
@@ -268,18 +411,27 @@ function TaskEditor({ task, projects, team, onClose, onSave, onDelete, onNewProj
               {TASK_STATUS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </label>
-          <label>Prioridad
-            <select value={draft.priority} onChange={(e) => set("priority", Number(e.target.value) as 1 | 2 | 3)}>
-              {([1, 2, 3] as const).map((p) => <option key={p} value={p}>{PRIORITY[p]}</option>)}
-            </select>
-          </label>
+          <div className="field-like">
+            <span>Prioridad</span>
+            <div className="prio-pick" role="radiogroup" aria-label="Prioridad">
+              {([1, 2, 3] as const).map((p) => (
+                <button key={p} type="button" role="radio" aria-checked={draft.priority === p} className={`prio p${p} ${draft.priority === p ? "on" : ""}`} onClick={() => set("priority", p)}>
+                  <span className="prio-bars" aria-hidden><i /><i /><i /></span>
+                  {PRIORITY[p]}
+                </button>
+              ))}
+            </div>
+          </div>
           <label>Fecha límite
             <input type="date" value={draft.due_date?.slice(0, 10) ?? ""} onChange={(e) => set("due_date", e.target.value || null)} />
           </label>
         </div>
         <p className="muted small">Creada por {personName(task.created_by)}.</p>
         <div className="panel-actions">
-          <button type="button" className="btn danger-text" onClick={onDelete}>Borrar</button>
+          <div className="row-gap">
+            <button type="button" className="btn danger-text" onClick={onDelete}>Borrar</button>
+            <button type="button" className="btn" onClick={onArchive} title="Sale del tablero; se ve en «Archivadas»">Archivar</button>
+          </div>
           <button className="btn primary">Guardar</button>
         </div>
       </form>

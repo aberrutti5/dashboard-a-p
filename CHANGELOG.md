@@ -6,6 +6,14 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.27 — 16/12/2026
+
+- **Archivar tareas.** Las hechas tienen un botón para archivarlas y la columna «Hecha» tiene «Archivar todas». En el editor de cualquier tarea también está «Archivar». Las archivadas salen del tablero y de Inicio sin borrarse: se ven con el botón **Archivadas** (arriba, al lado de los filtros) y se pueden desarchivar.
+- **Prioridad más visible.** Cada tarjeta tiene una franja de color a la izquierda (roja alta, ámbar media, gris baja) y una etiqueta con barras y el nombre; las de prioridad alta tienen además el fondo levemente rojo. En el editor la prioridad se elige con tres botones de colores. También en «Tus tareas» de Inicio.
+- **Arrastrar para ordenar.** Las tareas se arrastran dentro de una columna o a un lugar exacto de otra; una línea muestra dónde va a quedar. El orden se guarda y es el mismo para los dos: Pancho lo ve igual en Tareas y en su Inicio. Las tareas nuevas aparecen arriba de todo.
+- «Tus tareas» en Inicio ahora sigue ese orden (primero las que están en curso), en vez de ordenarse por prioridad.
+- API: `archived`, `ids` y `position` en `/api/tasks` (ver IA.md).
+
 ## 1.26 — 16/12/2026
 
 - **La ruta ya no usa Google.** Para ubicar cada negocio usa primero las coordenadas de su link de Maps (también los cortos, maps.app.goo.gl) y, si no tiene, busca la dirección en OpenStreetMap. No hace falta ninguna clave.

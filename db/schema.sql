@@ -29,6 +29,14 @@ create table if not exists tasks (
   updated_at  timestamptz not null default now()
 );
 create index if not exists tasks_project_idx on tasks (project_id);
+-- Archivadas: no se ven en el tablero ni en Inicio (null = activa).
+alter table tasks add column if not exists archived_at timestamptz;
+-- Orden a mano dentro de cada columna (menor = más arriba). Es el mismo para los dos.
+alter table tasks add column if not exists position double precision;
+-- Las que no tienen orden (las de antes de que existiera) lo toman del orden que tenían.
+update tasks t set position = s.n * 1000
+  from (select id, row_number() over (order by status = 'hecha', priority, due_date nulls last, id desc) as n from tasks) s
+  where t.id = s.id and t.position is null;
 
 -- Respuestas del cotizador. Cada presupuesto que alguien ve llega como una fila.
 create table if not exists leads (

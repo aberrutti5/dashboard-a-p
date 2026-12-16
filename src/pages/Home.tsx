@@ -1,4 +1,5 @@
 import { Loading } from "../components/Loading";
+import { byOrder, Priority } from "../components/Priority";
 import ContextFeed from "../components/ContextFeed";
 import DriveError from "../components/DriveError";
 import { GoalItem } from "../components/GoalItem";
@@ -10,7 +11,7 @@ import { DRIVE, FORM_URL, LINKS, folderUrl } from "../config";
 import { useContexts } from "../contexts";
 import { useAsync, useDrive, type DriveFile } from "../drive";
 import { ago, shortDate } from "../format";
-import { BOTH, isFor, personName, PRIORITY, type Goal, type Lead, type Project, type Task } from "../types";
+import { BOTH, isFor, personName, type Goal, type Lead, type Project, type Task } from "../types";
 
 export default function Home() {
   const { me } = useMe();
@@ -21,16 +22,10 @@ export default function Home() {
   const ga = useGoalActions(goals);
   const activeGoals = (goals.data ?? []).filter((g) => g.status === "activo");
 
-  // Las tuyas y las de los dos. Orden: prioridad, primero las de los dos, después las que vencen antes.
+  // Las tuyas y las de los dos, en el orden del tablero de Tareas (el que se arma arrastrando): primero las en curso.
   const mine = (tasks.data ?? [])
     .filter((t) => isFor(t.assignee, me.id) && t.status !== "hecha")
-    .sort(
-      (a, b) =>
-        a.priority - b.priority ||
-        Number(b.assignee === BOTH) - Number(a.assignee === BOTH) ||
-        (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") ||
-        a.id - b.id
-    );
+    .sort((a, b) => Number(b.status === "en_curso") - Number(a.status === "en_curso") || byOrder(a, b));
   const unassigned = (tasks.data ?? []).filter((t) => !t.assignee && t.status !== "hecha");
   const newLeads = (leads.data ?? []).filter((l) => l.status === "nuevo");
   const projectName = (id: number | null) => projects.data?.find((p) => p.id === id)?.name ?? "";
@@ -74,7 +69,7 @@ export default function Home() {
         <ul className="list">
           {mine.slice(0, 8).map((t) => (
             <li key={t.id}>
-              <span className={`dot p${t.priority}`} title={`Prioridad ${PRIORITY[t.priority]}`} />
+              <Priority p={t.priority} />
               <span className="grow">{t.title}</span>
               {t.assignee === BOTH && <span className="avatar ambos">Ambos</span>}
               <span className="muted small">{projectName(t.project_id)}</span>

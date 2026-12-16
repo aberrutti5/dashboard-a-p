@@ -30,9 +30,11 @@ Personas (`assignee`): `agustin`, `pancho`, `ambos` (de los dos) o `null` (sin a
 | Quién soy y el equipo | `GET /api/me` |
 | Proyectos (para `project_id`) | `GET /api/projects` |
 | Crear proyecto | `POST /api/projects` con JSON: `name` (obligatorio) y, si tiene contexto, `context_file_name` (un `CONTEXTO-….md` de «ideas») y `drive_folder_id`. Sin esos dos queda sin contexto. Antes de crear uno, fijate que no exista ya con `GET /api/projects`. |
-| Listar tareas | `GET /api/tasks` (filtros opcionales: `?assignee=pancho` (trae también las de `ambos`), `?assignee=ambos`, `?assignee=none`, `?status=pendiente`, `?project_id=1`) |
+| Listar tareas | `GET /api/tasks` (filtros opcionales: `?assignee=pancho` (trae también las de `ambos`), `?assignee=ambos`, `?assignee=none`, `?status=pendiente`, `?project_id=1`). Vienen en el orden del tablero (`position`, menor = más arriba) y sin las archivadas; `?archived=1` trae solo las archivadas |
 | Crear | `POST /api/tasks` con JSON |
 | Editar | `PATCH /api/tasks` con JSON: `id` y solo los campos a cambiar |
+| Archivar / desarchivar | `PATCH /api/tasks` con `{"id":12,"archived":true}` (o `false`); varias: `{"ids":[12,13],"archived":true}`. Sale del tablero y de Inicio pero no se borra |
+| Cambiar el orden | `PATCH /api/tasks` con `{"id":12,"position":1500}`: queda entre las que tienen 1000 y 2000. Las nuevas van arriba de todo |
 | Borrar | `DELETE /api/tasks?id=12` |
 
 Las respuestas son JSON. Si algo falla vuelve `{ "error": "…" }` con el código HTTP.

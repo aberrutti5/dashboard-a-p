@@ -20,7 +20,7 @@ export default route({
     await requireMember(req);
     return query(
       `select p.*,
-              count(t.id) filter (where t.status <> 'hecha')::int as open_tasks,
+              count(t.id) filter (where t.status <> 'hecha' and t.archived_at is null)::int as open_tasks,
               count(t.id) filter (where t.status = 'hecha')::int  as done_tasks
          from projects p left join tasks t on t.project_id = p.id
         group by p.id

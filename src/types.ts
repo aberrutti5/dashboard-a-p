@@ -22,6 +22,10 @@ export type Task = {
   assignee: string | null;
   priority: 1 | 2 | 3;
   due_date: string | null;
+  /** Orden a mano dentro de la columna (menor = más arriba). Compartido entre los dos. */
+  position: number | null;
+  /** Archivada: no aparece en el tablero ni en Inicio. */
+  archived_at: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

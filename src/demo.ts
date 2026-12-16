@@ -13,7 +13,7 @@ const projects: Project[] = [
 
 let nextId = 100;
 const task = (id: number, project_id: number, title: string, status: Task["status"], assignee: string | null, priority: 1 | 2 | 3, due_date: string | null = null): Task =>
-  ({ id, project_id, title, notes: "", status, assignee, priority, due_date, created_by: "agustin", created_at: iso(30), updated_at: iso(2) });
+  ({ id, project_id, title, notes: "", status, assignee, priority, due_date, position: id * 1000, archived_at: null, created_by: "agustin", created_at: iso(30), updated_at: iso(2) });
 
 let tasks: Task[] = [
   task(1, 1, "Decidir el número de WhatsApp del proyecto", "pendiente", null, 1),
@@ -23,6 +23,8 @@ let tasks: Task[] = [
   task(4, 1, "Contactar las 8 peluquerías de Pocitos", "pendiente", "agustin", 2),
   task(5, 2, "Probar Ragdoll Bowling en Studio", "en_curso", "pancho", 2),
   task(6, 3, "Configurar Neon, Google y Vercel", "hecha", "agustin", 1),
+  task(7, 1, "Armar la lista de rubros", "hecha", "pancho", 3),
+  { ...task(8, 2, "Primer prototipo del juego", "hecha", "pancho", 2), archived_at: iso(4) },
 ];
 
 let leads: Lead[] = [
@@ -150,9 +152,22 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
     }
   }
   if (resource === "tasks") {
-    if (method === "GET") return tasks;
+    const byOrder = (a: Task, c: Task) => (a.position ?? 0) - (c.position ?? 0) || c.id - a.id;
+    if (method === "GET")
+      return new URLSearchParams(qs).get("archived") ? tasks.filter((t) => t.archived_at) : tasks.filter((t) => !t.archived_at).sort(byOrder);
+    if (method === "PATCH" && Array.isArray(b.ids)) {
+      const ids = b.ids as number[];
+      tasks = tasks.map((t) => (ids.includes(t.id) ? { ...t, archived_at: b.archived ? new Date().toISOString() : null } : t));
+      return tasks.filter((t) => ids.includes(t.id));
+    }
+    if (method === "PATCH" && typeof b.archived === "boolean") {
+      const { archived, ...rest } = b;
+      Object.assign(b, rest, { archived_at: archived ? new Date().toISOString() : null });
+      delete (b as Record<string, unknown>).archived;
+    }
     if (method === "POST") {
-      const t = { ...task(++nextId, (b.project_id as number) ?? null, String(b.title), "pendiente", null, 2), ...b } as Task;
+      const top = Math.min(0, ...tasks.map((t) => t.position ?? 0)) - 1000;
+      const t = { ...task(++nextId, (b.project_id as number) ?? null, String(b.title), "pendiente", null, 2), position: top, ...b } as Task;
       tasks = [t, ...tasks];
       return t;
     }
