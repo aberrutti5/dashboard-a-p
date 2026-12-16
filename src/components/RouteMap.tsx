@@ -7,7 +7,8 @@ import { CHANNELS, type Prospect } from "../types";
 import { Loading } from "./Loading";
 
 // Ruta para entregar en persona los de la fase 2.
-// Coordenadas: Google Places (desde el servidor, se guardan en el prospecto).
+// Coordenadas (desde el servidor, se guardan en el prospecto): el link de Maps del negocio o su dirección en
+// OpenStreetMap; las que falten se marcan a mano tocando el mapa. Sin Google.
 // Orden y recorrido: OSRM (ruteo libre sobre OpenStreetMap).
 // Mapa: MapLibre con el estilo de OpenFreeMap (sin clave), repintado con los colores del dashboard.
 
@@ -135,82 +136,125 @@ async function mapStyle(): Promise<StyleSpecification> {
 }
 const colors = { surface: "#fff", pop: "#ec008c" };
 
+type Located = Point & { by: "maps" | "direccion" | "zona" | "mano" };
+const APPROX_LABEL = "Ubicación aproximada (solo la zona)";
+
 export default function RouteMap({ prospects, me, onOpen, onClose }: { prospects: Prospect[]; me: string; onOpen: (id: number) => void; onClose: () => void }) {
   const api = useApi();
   const start = ROUTE_START[me] ?? ROUTE_START.agustin;
+  const [where, setWhere] = useState<Map<number, Located | null>>(new Map());
+  const [searching, setSearching] = useState(true);
   const [route, setRoute] = useState<Route | null>(null);
-  const [missing, setMissing] = useState<Prospect[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<number | null>(null);
+  const [picking, setPicking] = useState<Prospect | null>(null);
+  const [ready, setReady] = useState(false);
   const mapEl = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef(new Map<number, maplibregl.Marker>());
+  const startMarker = useRef<maplibregl.Marker | null>(null);
+  const pickRef = useRef<Prospect | null>(null);
+  pickRef.current = picking;
   const ids = useMemo(() => prospects.map((p) => p.id).join(","), [prospects]);
   // La lista se refresca sola cada tanto: la ruta se rehace solo si cambian los negocios.
   const latest = useRef(prospects);
   latest.current = prospects;
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (pickRef.current) setPicking(null);
+      else onClose();
+    };
     addEventListener("keydown", esc);
     return () => removeEventListener("keydown", esc);
   }, [onClose]);
 
-  // Ubicar a cada uno y armar el recorrido.
+  // Ubicar a cada uno. El servidor busca en OpenStreetMap de a pocos por pedido: se repite hasta completar.
   useEffect(() => {
     let off = false;
+    setSearching(true);
     (async () => {
-      const prospects = latest.current;
+      const found = new Map<number, Located | null>();
+      let pending = ids ? ids.split(",").map(Number) : [];
       try {
-        const locs = ids ? await api<{ id: number; location: Point | null }[]>(`prospects?locate=${ids}`) : [];
-        const byId = new Map(locs.map((l) => [l.id, l.location]));
-        const located = prospects.filter((p) => byId.get(p.id)).map((p) => ({ p, at: byId.get(p.id)! }));
-        if (off) return;
-        setMissing(prospects.filter((p) => !byId.get(p.id)));
-        if (!located.length) return setRoute({ stops: [], line: [], km: 0, min: 0, straight: true });
-        const r = await trip(start, located).catch(() => nearest(start, located));
-        if (!off) setRoute(r);
+        for (let round = 0; pending.length && round < 20 && !off; round++) {
+          const locs = await api<{ id: number; location: Located | null; later?: boolean }[]>(`prospects?locate=${pending.join(",")}`);
+          for (const l of locs) if (!l.later) found.set(l.id, l.location);
+          pending = locs.filter((l) => l.later).map((l) => l.id);
+          if (!off) setWhere(new Map(found));
+        }
       } catch (e) {
         if (!off) setError((e as Error).message);
       }
+      if (!off) setSearching(false);
     })();
     return () => { off = true; };
-  }, [api, ids, start]);
+  }, [api, ids]);
 
-  // Dibujar el mapa.
+  // Armar el recorrido con los que tienen ubicación.
   useEffect(() => {
-    if (!route || !mapEl.current) return;
+    if (searching) return;
+    let off = false;
+    const located = latest.current.filter((p) => where.get(p.id)).map((p) => ({ p, at: where.get(p.id)! }));
+    if (!located.length) return setRoute({ stops: [], line: [], km: 0, min: 0, straight: true });
+    trip(start, located).catch(() => nearest(start, located)).then((r) => !off && setRoute(r));
+    return () => { off = true; };
+  }, [where, searching, start]);
+
+  // Crear el mapa una vez.
+  useEffect(() => {
+    if (!mapEl.current) return;
     let m: maplibregl.Map | null = null;
     let off = false;
     mapStyle().then((style) => {
       if (off || !mapEl.current) return;
-      m = new maplibregl.Map({ container: mapEl.current, style, center: [start.lng, start.lat], zoom: 12, attributionControl: false });
+      m = new maplibregl.Map({ container: mapEl.current, style, center: [start.lng, start.lat], zoom: 11, attributionControl: false });
       map.current = m;
       m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
-      m.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Ruta <a href="https://project-osrm.org" target="_blank">OSRM</a>' }), "bottom-left");
+      m.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Ruta <a href="https://project-osrm.org" target="_blank">OSRM</a> · Direcciones <a href="https://nominatim.org" target="_blank">Nominatim</a>' }), "bottom-left");
+      startMarker.current = new maplibregl.Marker({ element: pin("", "start") }).setLngLat([start.lng, start.lat]).addTo(m);
+      m.on("click", (e) => {
+        const p = pickRef.current;
+        if (p) void placeHere(p, { lat: e.lngLat.lat, lng: e.lngLat.lng });
+      });
       m.on("load", () => {
-        if (route.line.length > 1) {
-          m!.addSource("ruta", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: route.line.map(([lat, lng]) => [lng, lat]) } } });
-          m!.addLayer({ id: "ruta-borde", type: "line", source: "ruta", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": colors.surface, "line-width": 8 } });
-          m!.addLayer({ id: "ruta", type: "line", source: "ruta", layout: { "line-join": "round", "line-cap": "round" },
-            paint: { "line-color": colors.pop, "line-width": 4, ...(route.straight ? { "line-dasharray": [1.5, 2] } : {}) } });
-        }
+        m!.addSource("ruta", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m!.addLayer({ id: "ruta-borde", type: "line", source: "ruta", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": colors.surface, "line-width": 8 } });
+        m!.addLayer({ id: "ruta", type: "line", source: "ruta", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": colors.pop, "line-width": 4 } });
+        setReady(true);
       });
-      new maplibregl.Marker({ element: pin("", "start") }).setLngLat([start.lng, start.lat]).addTo(m);
-      route.stops.forEach((s, i) => {
-        const el = pin(String(i + 1));
-        el.title = s.p.name;
-        el.addEventListener("click", () => setActive(s.p.id));
-        markers.current.set(s.p.id, new maplibregl.Marker({ element: el }).setLngLat([s.at.lng, s.at.lat]).addTo(m!));
-      });
-      if (route.stops.length) {
-        const b = new maplibregl.LngLatBounds([start.lng, start.lat], [start.lng, start.lat]);
-        route.stops.forEach((s) => b.extend([s.at.lng, s.at.lat]));
-        m.fitBounds(b, { padding: 60, duration: 0, maxZoom: 15 });
-      }
     }).catch((e: Error) => !off && setError(`No se pudo cargar el mapa: ${e.message}`));
-    return () => { off = true; m?.remove(); map.current = null; markers.current.clear(); };
-  }, [route, start]);
+    return () => { off = true; m?.remove(); map.current = null; markers.current.clear(); setReady(false); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start]);
+
+  // Dibujar el recorrido y las paradas.
+  const fitted = useRef(false);
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m || !route) return;
+    (m.getSource("ruta") as maplibregl.GeoJSONSource).setData({
+      type: "Feature", properties: {},
+      geometry: { type: "LineString", coordinates: route.line.length > 1 ? route.line.map(([lat, lng]) => [lng, lat]) : [] },
+    });
+    m.setPaintProperty("ruta", "line-dasharray", route.straight ? [1.5, 2] : [1, 0]);
+    markers.current.forEach((mk) => mk.remove());
+    markers.current.clear();
+    route.stops.forEach((s, i) => {
+      const approx = where.get(s.p.id)?.by === "zona";
+      const el = pin(String(i + 1), approx ? "approx" : "");
+      el.title = approx ? `${s.p.name} · ${APPROX_LABEL}` : s.p.name;
+      el.addEventListener("click", (e) => { e.stopPropagation(); setActive(s.p.id); });
+      markers.current.set(s.p.id, new maplibregl.Marker({ element: el }).setLngLat([s.at.lng, s.at.lat]).addTo(m));
+    });
+    if (!fitted.current && route.stops.length) {
+      fitted.current = true;
+      const b = new maplibregl.LngLatBounds([start.lng, start.lat], [start.lng, start.lat]);
+      route.stops.forEach((s) => b.extend([s.at.lng, s.at.lat]));
+      m.fitBounds(b, { padding: 60, duration: 0, maxZoom: 15 });
+    }
+  }, [route, ready, start, where]);
 
   // Marcar la parada elegida.
   useEffect(() => {
@@ -218,15 +262,37 @@ export default function RouteMap({ prospects, me, onOpen, onClose }: { prospects
     const mk = active !== null ? markers.current.get(active) : undefined;
     if (mk && map.current) map.current.easeTo({ center: mk.getLngLat(), duration: 500 });
     if (active !== null) document.getElementById(`rm-stop-${active}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [active]);
+  }, [active, route]);
+
+  useEffect(() => {
+    map.current?.getCanvas().style.setProperty("cursor", picking ? "crosshair" : "");
+  }, [picking]);
+
+  async function placeHere(p: Prospect, at: Point) {
+    setPicking(null);
+    try {
+      const r = await api<{ id: number; location: Located }>("prospects", { method: "PATCH", body: { id: p.id, action: "ubicar", lat: at.lat, lng: at.lng } });
+      setWhere((w) => new Map(w).set(p.id, r.location));
+      setActive(p.id);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   const channel = (p: Prospect) => CHANNELS.find((c) => c.id === p.channel)?.label ?? "";
+  const missing = searching ? [] : prospects.filter((p) => !where.get(p.id));
+  const done = where.size;
 
   return (
     <div className="overlay" onClick={onClose}>
       <div className="panel route-panel" role="dialog" aria-label="Ruta para entregar" onClick={(e) => e.stopPropagation()}>
         <div className="route-map">
-          {route ? <div ref={mapEl} className="route-canvas" /> : !error && <Loading />}
+          <div ref={mapEl} className={`route-canvas ${picking ? "picking" : ""}`} />
+          {picking && (
+            <p className="route-hint">
+              Tocá el mapa donde está <strong>{picking.name}</strong> · <button className="link" onClick={() => setPicking(null)}>Cancelar</button>
+            </p>
+          )}
           {error && <p className="alert route-error">{error}</p>}
         </div>
         <aside className="route-side">
@@ -234,9 +300,11 @@ export default function RouteMap({ prospects, me, onOpen, onClose }: { prospects
             <div>
               <h2>Ruta para entregar</h2>
               <p className="muted small">
-                {route && route.stops.length > 0
-                  ? <>{route.stops.length} {route.stops.length === 1 ? "parada" : "paradas"} · {fmtKm(route.km)}{!route.straight && <> · {fmtMin(route.min)} en auto</>}</>
-                  : "Lista para entregar · fase 2"}
+                {searching
+                  ? `Ubicando… ${done} de ${prospects.length}`
+                  : route && route.stops.length > 0
+                    ? <>{route.stops.length} {route.stops.length === 1 ? "parada" : "paradas"} · {fmtKm(route.km)}{!route.straight && <> · {fmtMin(route.min)} en auto</>}</>
+                    : "Lista para entregar · fase 2"}
               </p>
             </div>
             <button className="link" onClick={onClose}>Cerrar</button>
@@ -247,32 +315,46 @@ export default function RouteMap({ prospects, me, onOpen, onClose }: { prospects
               <span className="rm-pin start" aria-hidden />
               <div><strong>{start.label}</strong><span className="muted small">Salida</span></div>
             </li>
-            {route?.stops.map((s, i) => (
-              <li key={s.p.id} id={`rm-stop-${s.p.id}`} className={`route-stop ${active === s.p.id ? "on" : ""}`}>
-                {s.leg && (
-                  <span className="route-leg muted small">{fmtKm(s.leg.km)}{Number.isFinite(s.leg.min) && ` · ${fmtMin(s.leg.min)}`}</span>
-                )}
-                <button className="route-stop-main" onClick={() => setActive(s.p.id)}>
-                  <span className="rm-pin" aria-hidden>{i + 1}</span>
-                  <div>
-                    <strong>{s.p.name}</strong>
-                    <span className="muted small">{[s.p.address || s.p.zone, channel(s.p)].filter(Boolean).join(" · ")}</span>
-                  </div>
-                </button>
-                <button className="link small" onClick={() => { onOpen(s.p.id); onClose(); }}>Ver</button>
-              </li>
-            ))}
+            {searching && <li className="route-stop"><Loading /></li>}
+            {!searching && route?.stops.map((s, i) => {
+              const approx = where.get(s.p.id)?.by === "zona";
+              return (
+                <li key={s.p.id} id={`rm-stop-${s.p.id}`} className={`route-stop ${active === s.p.id ? "on" : ""}`}>
+                  {s.leg && (
+                    <span className="route-leg muted small">{fmtKm(s.leg.km)}{Number.isFinite(s.leg.min) && ` · ${fmtMin(s.leg.min)}`}</span>
+                  )}
+                  <button className="route-stop-main" onClick={() => setActive(s.p.id)}>
+                    <span className={`rm-pin ${approx ? "approx" : ""}`} aria-hidden>{i + 1}</span>
+                    <div>
+                      <strong>{s.p.name}</strong>
+                      <span className="muted small">{[s.p.address || s.p.zone, channel(s.p)].filter(Boolean).join(" · ")}</span>
+                      {approx && <span className="route-approx small">Aproximado, solo la zona</span>}
+                    </div>
+                  </button>
+                  <span className="route-acts small">
+                    <button className="link" onClick={() => setPicking(s.p)} title="Marcar en el mapa dónde está">{approx ? "Corregir" : "Mover"}</button>
+                    <button className="link" onClick={() => { onOpen(s.p.id); onClose(); }}>Ver</button>
+                  </span>
+                </li>
+              );
+            })}
           </ol>
 
           {route?.straight && route.stops.length > 1 && (
             <p className="muted small">No respondió el servicio de rutas: el orden es por cercanía y las distancias, en línea recta.</p>
           )}
           {missing.length > 0 && (
-            <p className="muted small">
-              Sin ubicar ({missing.length}): {missing.map((p) => p.name).join(", ")}. Revisá la dirección o completalos desde Google.
-            </p>
+            <div className="route-missing">
+              <p className="muted small">Sin ubicar: no tienen link de Maps con coordenadas y OpenStreetMap no encontró la dirección.</p>
+              {missing.map((p) => (
+                <div key={p.id} className="route-missing-row small">
+                  <span>{p.name}</span>
+                  <button className="link" onClick={() => setPicking(p)}>Marcar en el mapa</button>
+                </div>
+              ))}
+            </div>
           )}
-          {route && route.stops.length === 0 && !missing.length && <p className="muted small">No hay negocios listos para entregar.</p>}
+          {!searching && route && route.stops.length === 0 && !missing.length && <p className="muted small">No hay negocios listos para entregar.</p>}
 
           {route && route.stops.length > 0 && (
             <a className="btn primary route-go" href={mapsLink(start, route.stops)} target="_blank" rel="noreferrer">

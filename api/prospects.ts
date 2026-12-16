@@ -2,7 +2,8 @@ import type { VercelRequest } from "@vercel/node";
 import { bearer, requireMember, team } from "./_lib/auth.js";
 import { query } from "./_lib/db.js";
 import { body, HttpError, intId, oneOf, route, str } from "./_lib/http.js";
-import { findPlace, placeDetails, placeLocation, type LatLng } from "./_lib/places.js";
+import { fromAddress, fromMapsUrl, type Found } from "./_lib/geo.js";
+import { findPlace, placeDetails } from "./_lib/places.js";
 
 const STATUS = ["por_contactar", "contactado", "respondio", "interesado", "cliente", "descartado"] as const;
 const CHANNEL = ["", "whatsapp", "email", "instagram", "en_persona"] as const;
@@ -123,48 +124,79 @@ function details(v: unknown): Record<string, unknown> {
 }
 
 /** Coordenadas guardadas del negocio (las completa la ruta de la fase 2). */
-// "for" es la búsqueda con la que se ubicó (nombre y dirección): si cambia la dirección, se vuelve a ubicar.
-function latLng(v: unknown): (LatLng & { for: string }) | undefined {
+// "for" son los datos con que se ubicó (link de Maps, dirección y zona): si cambian, se vuelve a ubicar.
+const BY = ["maps", "direccion", "zona", "mano"] as const;
+function latLng(v: unknown): (Found & { for: string }) | undefined {
   const o = (v ?? {}) as Record<string, unknown>;
   const lat = Number(o.lat), lng = Number(o.lng);
   return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
-    ? { lat, lng, for: str(o.for, 400, "Ubicación") }
+    ? { lat, lng, by: BY.includes(o.by as Found["by"]) ? (o.by as Found["by"]) : "direccion", for: str(o.for, 1000, "Ubicación") }
     : undefined;
 }
+type Where = { maps_url: string; address: string; zone: string };
+const whereKey = (p: Where) => [p.maps_url, p.address, p.zone].join(" | ");
+
+/** Cuántos se buscan en OpenStreetMap por pedido (va de a uno por segundo); el resto, en el próximo. */
+const MAX_LOOKUPS = 6;
 
 /**
- * Coordenadas de varios prospectos, para la ruta de la fase 2. Usa las guardadas en details.location
- * y las que faltan las pide a Google Places (por place_id o buscando nombre y dirección) y las guarda.
+ * Coordenadas de varios prospectos, para la ruta de la fase 2, sin Google: las guardadas en details.location,
+ * o las del link de Maps, o la dirección en OpenStreetMap. Las que encuentra las guarda.
  */
 async function locate(ids: number[]) {
-  const rows = await query<{ id: number; name: string; address: string; zone: string; place_id: string; details: Record<string, unknown> }>(
-    `select id, name, address, zone, place_id, details from prospects where id = any($1::int[])`,
+  const rows = await query<Where & { id: number; details: Record<string, unknown> }>(
+    `select id, maps_url, address, zone, details from prospects where id = any($1::int[])`,
     [ids]
   );
+  let lookups = 0;
   let lastError: unknown = null;
-  const out = await Promise.all(
-    rows.map(async (p) => {
-      const text = [p.name, p.address || p.zone, "Uruguay"].filter(Boolean).join(", ");
-      const saved = latLng(p.details?.location);
-      if (saved && saved.for === text) return { id: p.id, location: { lat: saved.lat, lng: saved.lng } };
-      try {
-        const g = await placeLocation(p.place_id, text);
-        if (!g) return { id: p.id, location: null };
-        await query(
-          `update prospects set details = details || jsonb_build_object('location', $2::jsonb),
-             place_id = case when place_id = '' then $3 else place_id end where id = $1`,
-          [p.id, JSON.stringify({ ...g.location, for: text }), g.place_id]
-        );
-        return { id: p.id, location: g.location };
-      } catch (e) {
-        lastError = e;
-        return { id: p.id, location: null };
+  const out: { id: number; location: Found | null; later?: boolean }[] = [];
+  // De a uno: OpenStreetMap no acepta más de un pedido por segundo.
+  for (const p of rows) {
+    const key = whereKey(p);
+    const saved = latLng(p.details?.location);
+    if (saved && saved.for === key) {
+      out.push({ id: p.id, location: { lat: saved.lat, lng: saved.lng, by: saved.by } });
+      continue;
+    }
+    try {
+      let found: Found | null = null;
+      const fromUrl = await fromMapsUrl(p.maps_url);
+      if (fromUrl) found = { ...fromUrl, by: "maps" };
+      else if (p.address || p.zone) {
+        if (lookups >= MAX_LOOKUPS) {
+          out.push({ id: p.id, location: null, later: true });
+          continue;
+        }
+        lookups++;
+        found = await fromAddress(p.address, p.zone);
       }
-    })
-  );
-  // Si no se pudo ubicar ninguno por un error (ej. falta la clave de Google), mostrar ese error.
+      if (found) await saveLocation(p.id, found, key);
+      out.push({ id: p.id, location: found });
+    } catch (e) {
+      lastError = e;
+      out.push({ id: p.id, location: null });
+    }
+  }
   if (lastError && out.every((x) => !x.location)) throw lastError;
   return out;
+}
+
+async function saveLocation(id: number, at: Found, key: string) {
+  await query(`update prospects set details = details || jsonb_build_object('location', $2::jsonb) where id = $1`, [
+    id,
+    JSON.stringify({ lat: at.lat, lng: at.lng, by: at.by, for: key }),
+  ]);
+}
+
+/** Ubicación marcada a mano en el mapa de la ruta. */
+async function placeByHand(id: number, lat: unknown, lng: unknown) {
+  const at = latLng({ lat, lng });
+  if (!at) throw new HttpError(400, "Coordenadas no válidas");
+  const [p] = await query<Where>(`select maps_url, address, zone from prospects where id = $1`, [id]);
+  if (!p) throw new HttpError(404, "Prospecto no encontrado");
+  await saveLocation(id, { lat: at.lat, lng: at.lng, by: "mano" }, whereKey(p));
+  return { id, location: { lat: at.lat, lng: at.lng, by: "mano" } };
 }
 
 /** Campos editables: columna → cómo se valida. */
@@ -362,6 +394,7 @@ export default route({
     // Check «Mensaje listo» de la entrega: true lo marca, false lo desmarca.
     if (typeof b.message_ready === "boolean") sets.push(`message_ready_at = ${b.message_ready ? "coalesce(message_ready_at, now())" : "null"}`);
     if (b.action === "google") return completeFromGoogle(id);
+    if (b.action === "ubicar") return placeByHand(id, b.lat, b.lng);
     if (b.action === "contactado") {
       sets.push(`status = 'contactado'`, `contacted_at = now()`, `next_followup = ${TODAY} + 3`);
     } else if (b.action === "seguimiento") {

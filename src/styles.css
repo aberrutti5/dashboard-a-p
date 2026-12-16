@@ -545,10 +545,10 @@ button.goal-title:hover { text-decoration: underline; }
   width: min(1180px, 100%); height: min(760px, 100%); padding: 0; gap: 0; overflow: hidden;
   display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 100%; align-content: stretch; border-radius: var(--radius); border: 1px solid var(--line);
 }
-.route-map { position: relative; min-height: 0; background: var(--bg); display: grid; place-items: center; }
+.route-map { position: relative; min-height: 0; background: var(--bg); }
 .route-map > .route-canvas { position: absolute; inset: 0; background: var(--bg); }
 .route-error { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 500; }
-.route-side { display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 10px; padding: 20px; min-height: 0; border-left: 1px solid var(--line); }
+.route-side { display: grid; grid-template-rows: auto 1fr auto auto auto auto; gap: 10px; padding: 20px; min-height: 0; border-left: 1px solid var(--line); }
 .route-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
 .route-stops { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; display: grid; align-content: start; }
 .route-stop { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 6px 4px; border-radius: 8px; }
@@ -559,6 +559,16 @@ button.goal-title:hover { text-decoration: underline; }
 .route-stop-main { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; min-width: 0; }
 .route-leg { grid-column: 1 / -1; padding-left: 13px; margin-left: 13px; border-left: 2px dotted color-mix(in srgb, var(--pop) 50%, transparent); font-size: .75rem; line-height: 1.9; }
 .route-go { text-align: center; text-decoration: none; }
+.route-acts { display: flex; gap: 10px; }
+.route-approx { color: var(--warn); }
+.route-missing { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); max-height: 160px; overflow-y: auto; }
+.route-missing p { margin: 0 0 2px; }
+.route-missing-row { display: flex; justify-content: space-between; gap: 8px; }
+.route-hint {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 2; margin: 0; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--pop); border-radius: 99px; padding: 6px 14px; font-size: .85rem; box-shadow: var(--shadow);
+}
+.rm-pin.approx { border-style: dashed; border-color: var(--warn); }
 .rm-pin {
   width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: var(--surface); color: var(--ink); border: 2px solid var(--key); font: 700 .75rem/1 Inter, system-ui, sans-serif;

@@ -6,6 +6,13 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.26 — 16/12/2026
+
+- **La ruta ya no usa Google.** Para ubicar cada negocio usa primero las coordenadas de su link de Maps (también los cortos, maps.app.goo.gl) y, si no tiene, busca la dirección en OpenStreetMap. No hace falta ninguna clave.
+- Si OpenStreetMap solo encuentra la zona, la parada se ve con borde punteado y dice «Aproximado, solo la zona», con «Corregir» para marcarla bien.
+- **Marcar a mano:** los que no se encuentran aparecen abajo con «Marcar en el mapa»; se toca el mapa donde está el negocio y queda guardado. Cualquier parada se puede «Mover» igual. Esc o «Cancelar» lo deja como estaba.
+- Mientras busca se ve «Ubicando… 3 de 8». Se guarda lo encontrado, así que la próxima vez abre al instante; si cambia el link de Maps o la dirección, se vuelve a buscar.
+
 ## 1.25 — 16/12/2026
 
 - **Ruta para entregar.** En la fase 2, al lado de Plantillas, hay un botón chico con un mapa. Abre un mapa con los colores del dashboard (claro u oscuro) y el recorrido en auto por todos los que están listos para entregar, en el orden más corto: paradas numeradas, km y minutos entre cada una y el total. Tocando una parada se marca en el mapa; «Ver» abre el negocio. «Abrir en Google Maps» lleva el mismo recorrido a Maps para manejar (hasta 10 paradas).

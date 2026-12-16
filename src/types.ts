@@ -221,6 +221,6 @@ export type ProspectDetails = {
   type?: string;
   /** Guion propio para ir en persona (si está vacío se arma uno con sus datos). */
   script?: string;
-  /** Dónde está (lo completa la ruta de la fase 2 con Google Places). */
-  location?: { lat: number; lng: number; for?: string };
+  /** Dónde está (lo completa la ruta de la fase 2: link de Maps, OpenStreetMap o a mano). */
+  location?: { lat: number; lng: number; by?: "maps" | "direccion" | "zona" | "mano"; for?: string };
 };

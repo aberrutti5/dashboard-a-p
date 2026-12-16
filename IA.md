@@ -104,7 +104,8 @@ Sirve para cargar negocios automáticamente, por ejemplo después de revisar Goo
 | Editar | `PATCH /api/prospects` con `id` y los campos a cambiar |
 | Borrar | `DELETE /api/prospects?id=12` |
 | Plantillas de mensaje | `GET /api/prospects?templates=1` |
-| Dónde está cada uno (para la ruta de la fase 2) | `GET /api/prospects?locate=3,7,12` → `[{ "id": 3, "location": { "lat": -34.8, "lng": -55.9 } }]` (`null` si Google no lo encuentra). Lo busca en Google Places y lo guarda en `details.location` |
+| Dónde está cada uno (para la ruta de la fase 2) | `GET /api/prospects?locate=3,7,12` → `[{ "id": 3, "location": { "lat": -34.8, "lng": -55.9, "by": "direccion" } }]`. Sin Google: usa las coordenadas del link de Maps (`by: "maps"`) o busca la dirección en OpenStreetMap (`"direccion"`, o `"zona"` si solo encontró la zona: aproximado). `null` = no se encontró. Busca pocos por pedido: los que traen `"later": true` se piden de nuevo. Lo encontrado se guarda en `details.location` |
+| Marcar a mano dónde está | `PATCH /api/prospects` con `{ "id": 12, "action": "ubicar", "lat": -34.8, "lng": -55.9 }` |
 | Qué se puede ofrecer (lista compartida) | `GET /api/prospects?offers=1`; reemplazarla con `PUT /api/prospects` y `{ "offers": ["Página web", …] }` |
 
 Campos: `name`, `category` (rubro), `zone`, `address`, `phone`, `instagram` (sin @), `email`, `website`, `maps_url`, `rating` (0 a 5), `reviews` (cantidad), `lang` (`es`/`en`), `notes`, y además:

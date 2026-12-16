@@ -61,7 +61,9 @@ let prospects: Prospect[] = [
     [9, "Nails Shangrilá", "Calle Racine, Shangrilá", -34.8551, -56.0160],
   ] as const).map(([id, name, address, lat, lng]) =>
     prospect(id, { name, address, zone: "Ciudad de la Costa", channel: "en_persona", boceto_url: `https://example.com/${id}`, offers: ["Página web"], message_ready_at: iso(1),
-      review: "**Veredicto: Mandable.**", review_at: iso(1), details: { location: { lat, lng, for: "" } } })),
+      review: "**Veredicto: Mandable.**", review_at: iso(1),
+      // 8: solo la zona (aproximado). 9: sin ubicar, para probar «Marcar en el mapa».
+      details: id === 9 ? {} : { location: { lat, lng, by: id === 8 ? "zona" : "direccion", for: "" } } })),
   prospect(5, { name: "Café Rambla", category: "Café", zone: "Punta Carretas", phone: "099 111 222", rating: 4.6, reviews: 310, status: "interesado", source: "ia", source_detail: "Claude en Chrome · cafés en Punta Carretas", created_at: iso(5) }),
 ];
 let demoOffers = ["Página web", "Herramienta para organizarse", "Automatización", "Chatbot de WhatsApp"];
@@ -178,6 +180,11 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
       return p;
     }
     if (method === "PATCH") {
+      if (b.action === "ubicar") {
+        const location = { lat: Number(b.lat), lng: Number(b.lng), by: "mano" as const };
+        prospects = prospects.map((p) => (p.id === b.id ? { ...p, details: { ...p.details, location } } : p));
+        return { id: b.id, location };
+      }
       if (b.action === "google") throw new Error("Falta configurar GOOGLE_PLACES_KEY en Vercel para completar datos desde Google");
       const { action, message_ready, ...changes } = b as Partial<Prospect> & { action?: string; message_ready?: boolean };
       if (message_ready !== undefined) Object.assign(changes, { message_ready_at: message_ready ? new Date().toISOString() : null });
