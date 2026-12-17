@@ -180,6 +180,9 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
   animation: node-pop .4s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i, 0) * 120ms + 300ms + var(--j, 0) * 90ms);
 }
 .timeline li:first-child .tl-node { background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent); }
+.tl-link { display: block; color: inherit; text-decoration: none; margin: -4px -8px; padding: 4px 8px; border-radius: 8px; transition: background .15s; }
+.tl-link:hover, .tl-link:focus-visible { background: color-mix(in srgb, var(--c) 8%, transparent); }
+.tl-link:hover p { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--c) 50%, transparent); }
 .tl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: .78rem; color: var(--muted); }
 .tl-when { font-weight: 600; color: var(--c); }
 .timeline li:first-child .tl-when { color: var(--ink); }
@@ -639,3 +642,8 @@ button.goal-title:hover { text-decoration: underline; }
 @media (width > 1100px) {
   .prospect-split.has-detail { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
+
+/* Contexto abierto desde una entrada del feed de Inicio */
+.doc .doc-hit { scroll-margin-top: 90px; border-radius: 6px; background: color-mix(in srgb, var(--pop) 18%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--pop) 18%, transparent); animation: doc-hit 3s ease-out 2.5s forwards; }
+@keyframes doc-hit { to { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .doc .doc-hit { animation: none; } }

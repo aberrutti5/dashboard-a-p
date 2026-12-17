@@ -74,6 +74,11 @@ function ContextCard({ ctx, index, color }: { ctx: ProjectContext; index: number
                 return (
                   <li key={signature(d)} className={isNew ? "is-new" : ""} style={{ "--j": j } as CSSProperties}>
                     <span className="tl-node" aria-hidden="true" />
+                    <Link
+                      className="tl-link"
+                      to={`/contexto/${ctx.key}${d.line != null ? `?linea=${d.line}` : ""}`}
+                      title="Abrir esta parte del contexto"
+                    >
                     <div className="tl-meta">
                       <span className="tl-when" title={d.date}>{relativeDay(d.date)}</span>
                       {d.who && (
@@ -88,6 +93,8 @@ function ContextCard({ ctx, index, color }: { ctx: ProjectContext; index: number
                       {isNew && <span className="tl-new">Nuevo</span>}
                     </div>
                     <p>{plain(d.decision)}</p>
+                    </Link>
+                    {/* Fuera del link: la imagen ya abre Drive al tocarla. */}
                     {d.image && <DriveImage id={d.image.id} alt={d.image.alt || "Imagen"} className="tl-image" />}
                   </li>
                 );

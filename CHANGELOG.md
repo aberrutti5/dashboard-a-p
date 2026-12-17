@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.28 — 17/12/2026
+
+- **Inicio → contexto.** Cada entrada de «Lo último de los contextos» es un link: abre el contexto justo en esa parte y la resalta un momento.
+
 ## 1.27.1 — 16/12/2026
 
 - **Prospectos.** Al abrir un negocio en escritorio, la lista ocupa dos tercios del ancho disponible y la ficha derecha ocupa un tercio.

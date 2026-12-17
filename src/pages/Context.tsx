@@ -1,16 +1,19 @@
 import { Loading } from "../components/Loading";
 import DriveError from "../components/DriveError";
 import { useEffect, useMemo, useRef } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { folderUrl } from "../config";
 import { useContexts } from "../contexts";
 import { useAsync, useDrive } from "../drive";
 import { ago } from "../format";
-import { renderMarkdown, sections } from "../markdown";
+import { lineSnippet, renderMarkdown, sections, squash } from "../markdown";
 
 /** Muestra el contexto completo, leído en el momento desde Drive. */
 export default function ContextPage() {
   const { key } = useParams();
+  // ?linea=N: se llega desde una entrada del feed de Inicio y se muestra esa parte.
+  const [params] = useSearchParams();
+  const line = params.get("linea");
   const contexts = useContexts();
   const ctx = contexts.data?.find((c) => c.key === key);
   const drive = useDrive();
@@ -40,6 +43,27 @@ export default function ContextPage() {
     });
     return () => urls.forEach((u) => u.startsWith("blob:") && URL.revokeObjectURL(u));
   }, [html, drive]);
+
+  // Lleva a la vista la parte clickeada en Inicio y la resalta un momento.
+  useEffect(() => {
+    if (!html || !state.data || line == null || !doc.current) return;
+    const snippet = lineSnippet(state.data.md, Number(line));
+    if (snippet.length < 4) return;
+    let best: HTMLElement | null = null;
+    let bestLength = Infinity;
+    doc.current.querySelectorAll<HTMLElement>("h2, h3, h4, li, tr, p, blockquote").forEach((el) => {
+      const text = squash(el.textContent ?? "");
+      if (text.includes(snippet) && text.length < bestLength) {
+        best = el;
+        bestLength = text.length;
+      }
+    });
+    const hit = best as HTMLElement | null;
+    if (!hit) return;
+    hit.classList.add("doc-hit");
+    hit.scrollIntoView({ block: "center", behavior: "smooth" });
+    return () => hit.classList.remove("doc-hit");
+  }, [html, state.data, line]);
 
   if (contexts.loading) return <div className="page"><Loading label="Leyendo Drive…" /></div>;
   if (contexts.error) return <div className="page"><DriveError error={contexts.error} /></div>;

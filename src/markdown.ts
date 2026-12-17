@@ -80,6 +80,8 @@ export type Entry = {
   decision: string;
   who: string;
   section: string;
+  /** Línea del documento (desde 0) donde está la entrada: para abrir el contexto en esa parte. */
+  line?: number;
   /** Imagen de Drive que acompaña la entrada (por ejemplo, un logo): `![texto](link de Drive)`. */
   image?: { id: string; alt: string };
 };
@@ -190,8 +192,32 @@ export function latestEntries(md: string, count = 4, today = new Date()): Entry[
   return found
     .sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)) || (a.w ?? 0) - (b.w ?? 0) || b.i - a.i)
     .slice(0, count)
-    .map(({ i: _i, w: _w, ...e }) => e);
+    .map(({ i, w: _w, ...e }) => ({ ...e, line: i }));
 }
+
+/**
+ * Comienzo del texto visible de una línea del markdown, pasado por `squash`: sirve para encontrar esa parte en
+ * el HTML ya armado (comparando con `squash(textContent)`). En una fila de tabla se usa la celda más larga; en
+ * un encabezado, su título.
+ */
+export function lineSnippet(md: string, line: number, length = 40): string {
+  let t = (md.split(/\r?\n/)[line] ?? "").trim();
+  if (t.startsWith("|")) {
+    const cells = t.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+    t = cells.reduce((a, b) => (b.length > a.length ? b : a), "");
+  }
+  t = t
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/^([-*+]|\d+\.)\s+/, "")
+    .replace(/^>\s*/, "")
+    .replace(new RegExp(IMAGE.source, "g"), "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, "");
+  return squash(t).slice(0, length);
+}
+
+/** Texto sin espacios ni caracteres que el markdown usa como marcas, para comparar markdown con HTML. */
+export const squash = (text: string) => text.replace(/[\s*_`~\\]/g, "");
 
 /** Texto plano sin marcas de markdown, para resúmenes cortos. */
 export function plain(md: string): string {
