@@ -151,6 +151,7 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
       return { ok: true };
     }
   }
+  if (resource === "products") return DEMO_PRODUCTS;
   if (resource === "tasks") {
     const byOrder = (a: Task, c: Task) => (a.position ?? 0) - (c.position ?? 0) || c.id - a.id;
     if (method === "GET")
@@ -272,3 +273,15 @@ export function demoImage(): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#fff"/>${band(40, "#00AEEF")}${band(80, "#EC008C")}${band(120, "#FFF200")}${band(160, "#1A1A1A")}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
+
+/** Productos de ejemplo: los reales son de uso interno y solo los entrega el servidor. */
+const DEMO_PRODUCTS = [
+  {
+    slug: "ejemplo", title: "Producto de ejemplo", tagline: "En modo demo no se muestran los productos reales.",
+    status: { label: "Demo", tone: "warn" }, art: "web", priceShort: "USD 000",
+    summary: "Los productos reales son de **uso interno** y llegan del servidor con la sesión iniciada.",
+    prices: { title: "Precios", rows: [{ label: "Base", value: "USD 000" }] },
+    sections: [{ title: "Pasos", ordered: true, items: ["**Uno.** Texto de ejemplo.", "**Dos.** Más texto."] }],
+    updated: "01/01/2026",
+  },
+];

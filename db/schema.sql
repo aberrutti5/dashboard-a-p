@@ -188,3 +188,12 @@ create table if not exists api_tokens (
   created_at   timestamptz not null default now(),
   last_used_at timestamptz
 );
+
+-- Productos que podemos ofrecer (página Productos). Uso interno: el contenido vive solo en la base, no en el
+-- repo (que es público). `data` tiene la forma del tipo Product de src/products.ts.
+create table if not exists products (
+  slug       text primary key,
+  position   int not null default 0,
+  data       jsonb not null,
+  updated_at timestamptz not null default now()
+);
