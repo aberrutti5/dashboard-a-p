@@ -1,3 +1,4 @@
+import { useJobs } from "../components/Jobs";
 import { Loading } from "../components/Loading";
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMe } from "../App";
@@ -76,6 +77,16 @@ export default function Prospects() {
   const [showRoute, setShowRoute] = useState(false);
   const { me } = useMe();
 
+  const {jobs,enabled,pending,panel:workPanel,submit}=useJobs()
+  const [picked, pick] = useState<number[]>([]);
+  const busy = (id:number) => jobs.some(j => j.id === id && j.busy);
+  const completed=jobs.filter(j=>!j.busy).map(j=>j.ticket).join(",");
+  useEffect(()=>{if(completed) void prospects.reload()},[completed]);
+  async function run(action:string,ids:number[]){
+    if(!ids.length||pending)return
+    if(ids.length>1&&!confirm("¿Solicitar "+ids.length+" bocetos en orden?"))return
+    if(await submit({op:"enqueue",action,ids}))pick(old=>old.filter(id=>!ids.includes(id)))
+  }
   const all = prospects.data ?? [];
   const today = todayYmd();
 
@@ -86,6 +97,9 @@ export default function Prospects() {
       .filter((p) => (view === "descartado" ? p.status === "descartado" : phase(p) === view))
       .sort((a, b) => hot(a) - hot(b) || score(b) - score(a));
   }, [all, view, today]);
+  const eligible = (p:Prospect)=> !hasBoceto(p) && !busy(p.id) && p.status!=="descartado";
+  const available = list.filter(eligible).map(p=>p.id);
+  const selected = available.filter(id=>picked.includes(id));
   const count = (v: View) => all.filter((p) => (v === "descartado" ? p.status === "descartado" : phase(p) === v)).length;
   const open = all.find((p) => p.id === openId) ?? null;
 
@@ -130,12 +144,15 @@ export default function Prospects() {
                 <MapIcon />
               </button>
             )}
+            {enabled && <button className="btn batch-generate" disabled={!selected.length || pending}
+              onClick={() => run("Generar", selected)}>Generar bocetos seleccionados</button>}
             <button className={`btn ${panel === "templates" ? "primary" : ""}`} onClick={() => setPanel(panel === "templates" ? "none" : "templates")}>Plantillas</button>
             <button className={`btn ${panel === "add" ? "primary" : ""}`} onClick={() => setPanel(panel === "add" ? "none" : "add")}>Agregar</button>
           </div>
         </div>
       </header>
 
+      {workPanel}
       <Checklist />
 
       {showRoute && (
@@ -182,6 +199,13 @@ export default function Prospects() {
           <div className="table-wrap"><table className="table">
             <thead>
               <tr>
+                {enabled && <th className="pick-cell">
+                  <input className="pick-box" type="checkbox" aria-label="Seleccionar todos los disponibles de esta fase"
+                    title="Seleccionar todos los disponibles de esta fase" disabled={!available.length}
+                    ref={el => { if (el) el.indeterminate = selected.length > 0 && selected.length < available.length }}
+                    checked={!!available.length && selected.length === available.length}
+                    onChange={e => pick(e.target.checked ? available : [])} />
+                </th>}
                 <th>Negocio</th>
                 <th className="opt">Rubro · zona</th>
                 <th className="opt">Web</th>
@@ -193,17 +217,26 @@ export default function Prospects() {
             <tbody>
               {list.map((p) => {
                 const step = nextStep(p, today);
+                const job = enabled && jobs.find(j => j.id === p.id);
+                const reason = busy(p.id) ? "En proceso" : hasBoceto(p) ? "Ya tiene boceto" :
+                  p.status === "descartado" ? "Descartado" : "Seleccionar " + p.name;
                 return (
                   <tr key={p.id} className={p.id === openId ? "selected" : ""} onClick={() => setOpenId(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpenId(p.id)}>
-                    <td className="name-cell">
+                    {enabled && <td className="pick-cell" title={reason} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                      <input type="checkbox" className="pick-box" aria-label={"Seleccionar " + p.name}
+                        disabled={!eligible(p)} checked={selected.includes(p.id)}
+                        onChange={e => pick(e.target.checked ? [...selected, p.id] : selected.filter(id => id !== p.id))} />
+                    </td>}
+                    <td><div className="name-cell">
                       {p.details?.photos?.[0] ? <img className="thumb" src={p.details.photos[0]} alt="" loading="lazy" /> : <span className="thumb empty" aria-hidden>{p.name.charAt(0)}</span>}
-                      <strong>{p.name}</strong>
+                      <div><strong>{p.name}</strong>
                       {p.rating !== null && <span className="muted small"> · ★ {Number(p.rating).toLocaleString("es-UY")}{p.reviews !== null && ` (${p.reviews})`}</span>}
-                    </td>
+                      </div>
+                    </div></td>
                     <td className="opt">{[p.category, p.zone].filter(Boolean).join(" · ")}</td>
                     <td className="opt"><WebPill status={p.web_status} /></td>
-                    <td className="nowrap">
-                      {phase(p) === "preparar" ? <Progress p={p} /> : <span className={`step ${step.tone}`}>{step.text}</span>}
+                    <td className="next-action">
+                      {job && job.busy ? <span role="status" className="small">{job.stage}</span> : phase(p) === "preparar" ? <Progress p={p} /> : <span className={`step ${step.tone}`}>{step.text}</span>}
                     </td>
                     <td className="opt"><span className="pill" title={sourceText(p)}>{SOURCE_LABEL[p.source] ?? p.source}</span></td>
                     <td className="opt"><span className="score" title={scoreDetail(p).reasons.map((r) => `${r.points > 0 ? "+" : ""}${r.points} ${r.text}`).join("\n")}>{score(p)}</span></td>
@@ -217,6 +250,16 @@ export default function Prospects() {
         {open && (
           <Detail
             key={open.id}
+            controls={enabled && open.status!=="descartado" && <>
+              <div className="row-gap" style={{flexWrap:"wrap",marginBlock:12}}>
+                {(hasBoceto(open)?["Revisar","Regenerar","Guion"]:["Generar","Guion"]).map(a=>
+                  <button className={"btn "+(a==="Generar"?"primary":"")} key={a} disabled={pending||busy(open.id)}
+                    onClick={()=>{if(a!=="Guion" || !open.details?.script || confirm("¿Reemplazar el guion guardado?")) void run(a,[open.id])}}>
+                    {a==="Guion"?"Generar guion de venta":a+" boceto"}
+                  </button>)}
+              </div>
+              <small role="status">{jobs.find(j=>j.id===open.id)?.stage || (hasBoceto(open)?"Regenerar agrega una opción y conserva la elegida.":"Generar publica el boceto y guarda el enlace.")}</small>
+            </>}
             p={open}
             templates={templates.data ?? []}
             offers={offers.data ?? []}
@@ -256,7 +299,21 @@ function WebPill({ status }: { status: WebStatus }) {
   return <span className={`pill ${tone}`}>{label}</span>;
 }
 
-function Detail({ p, templates, offers, onSaveOffers, onSave, onUpdated, onClose, onDelete }: {
+function PitchDownload({name, script}: {name:string; script:string}) {
+  const [error,setError] = useState(false);
+  async function download() {
+    setError(false);
+    try {
+      const {pitchPdf} = await import("../pitchPdf");
+      await pitchPdf(name, script).save("Guion de venta - "+name.replace(/[\\/:*?"<>|]/g,"-")+".pdf",{returnPromise:true});
+    } catch { setError(true); }
+  }
+  return <div><button type="button" className="btn primary small-btn" onClick={download}>Descargar guion de venta (PDF)</button>
+    {error && <p role="alert">No se pudo descargar el PDF. Volvé a intentarlo.</p>}</div>;
+}
+
+function Detail({ controls, p, templates, offers, onSaveOffers, onUpdated, onSave, onClose, onDelete }: {
+  controls: React.ReactNode;
   p: Prospect;
   templates: MessageTemplate[];
   offers: string[];
@@ -286,6 +343,8 @@ function Detail({ p, templates, offers, onSaveOffers, onSave, onUpdated, onClose
         <br />Origen: {sourceText(p)}
       </p>
 
+      {controls}
+      {p.details?.script && <PitchDownload name={p.name} script={p.details.script} />}
       {settings ? (
         <Settings p={p} onSave={onSave} onDelete={onDelete} />
       ) : (
@@ -438,7 +497,14 @@ function Delivery({ p, templates, offers, onSaveOffers, onSave }: {
         </form>
       </div>
     ),
-    mensaje: !p.channel ? <p className="muted small">Primero elegí el canal.</p> : (
+    mensaje: !p.channel ? <p className="muted small">Primero elegí el canal.</p> : talk ? (
+      <>
+        {p.details?.script ? <PitchDownload name={p.name} script={p.details.script} /> : <p>Generá el guion de venta desde la ficha para descargar el PDF.</p>}
+        {p.message_ready_at
+          ? <button className="link" onClick={() => void onSave({message_ready:false})}>Volver a preparar</button>
+          : <button className="btn small-btn" onClick={() => void done({message_ready:true})}>Listo</button>}
+      </>
+    ) : (
       <>
         {p.channel === "email" && <p className="small"><span className="muted">Asunto:</span> {emailSubject(p)}</p>}
         {p.message_ready_at

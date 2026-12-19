@@ -1,3 +1,4 @@
+import {JobProvider} from "./components/Jobs";
 import { createContext, useContext } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useResource } from "./api";
@@ -93,6 +94,7 @@ function Shell() {
               Todavía usás la contraseña inicial (0000). <NavLink to="/ajustes">Cambiala en Ajustes</NavLink>.
             </div>
           )}
+          <JobProvider user={me.data.me.id}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/objetivos" element={<Goals />} />
@@ -105,6 +107,7 @@ function Shell() {
             <Route path="/ajustes" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </JobProvider>
         </main>
       </div>
     </ContextsProvider>

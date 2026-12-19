@@ -6,6 +6,22 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.31 — 19/12/2026
+
+- Prospectos incorpora la cola compartida, generación individual y por lote, variantes, revisión, guion y PDF. Trabajos muestra conexión, estado, historial, avisos, cancelación y reintentos. Pancho aprueba los pedidos de Agustín antes de usar su suscripción.
+
+## 1.30.2 — 19/12/2026
+
+- Selección junto a cada foto y generación por lote en la cabecera de Prospectos.
+
+## 1.30.1 — 19/12/2026
+
+- La ficha admite guiones de venta de hasta 15.000 caracteres.
+
+## 1.30 — 19/12/2026
+
+- Prospectos en la PC de Pancho permite generar, revisar y regenerar bocetos, preparar guiones y procesar una selección con Codex CLI.
+
 ## 1.29.1 — 19/12/2026
 
 - La ficha admite guiones de venta de hasta 15.000 caracteres.

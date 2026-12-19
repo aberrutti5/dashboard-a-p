@@ -706,3 +706,46 @@ button.goal-title:hover { text-decoration: underline; }
   .product-prices { position: static; }
 }
 @media (prefers-reduced-motion: reduce) { .product-card { animation: none; transition: none; } }
+
+/* Selección por fila en Prospectos */
+.prospect-split .name-cell { flex-wrap: nowrap; }
+.prospect-split .name-cell > div { min-width: 8rem; overflow-wrap: anywhere; }
+.prospect-split .table :is(th, td) { vertical-align: middle; padding-inline: 8px; }
+.prospect-split .table .pick-cell { width: 1%; padding: 8px 0 8px 12px; }
+.prospect-split input.pick-box {
+  appearance: none; display: grid; place-content: center; box-sizing: border-box;
+  width: 34px; height: 34px; margin: 0; padding: 0; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--muted) 60%, transparent);
+  background: transparent; cursor: pointer;
+}
+.prospect-split th input.pick-box { width: 22px; height: 22px; margin-inline: 6px; border-radius: 6px; }
+.pick-box:disabled { opacity: .3; cursor: not-allowed; }
+.prospect-split input.pick-box:enabled:hover { border-color: var(--accent); }
+.prospect-split input.pick-box:is(:checked,:indeterminate) { background: var(--accent); border-color: var(--accent); }
+.pick-box:checked::after { content: ""; width: 6px; height: 12px; border: solid #0d1821; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.pick-box:indeterminate::after { content: ""; width: 12px; height: 2px; background: #0d1821; }
+.pick-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.prospect-split tr:has(.pick-box:checked) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.prospect-split .progress i { flex-shrink: 0; }
+.batch-generate:enabled { background: var(--accent); color: #0d1821; }
+@media (max-width: 960px) {
+  .prospect-split .table .opt { display: none; }
+  .prospect-split .table { display: table; }
+}
+@media (max-width: 580px) {
+  .prospect-split .next-action .progress .small { display: none; }
+  .prospect-split .table :is(th, td) { padding-inline: 5px; }
+  .prospect-split .table .pick-cell { padding-left: 6px; }
+  .prospect-split .name-cell > div { min-width: 5rem; }
+}
+
+.work-list {padding: 12px 16px}
+.work-list summary {cursor:pointer}
+.work-list summary span {margin-left:12px;display:inline-block;font-size:.88rem}
+.work-list summary + div {margin-block:14px}
+.work-list article {display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;border-top:1px solid var(--line);padding:12px 0;margin-top:8px}
+.work-list article>div:first-child {flex:1 1 250px}
+.work-list article>span {font-size:.88rem;max-width:34rem}
+.machine-on {color:var(--ok)}
+.job-note {position:fixed;right:16px;bottom:16px;z-index:99;padding:14px 18px;max-width:min(460px,90vw);background:var(--surface);border:1px solid var(--accent);border-radius:12px;box-shadow:0 5px 25px #0003}
+.job-note button {margin-left:12px}

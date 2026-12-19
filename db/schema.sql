@@ -197,3 +197,16 @@ create table if not exists products (
   data       jsonb not null,
   updated_at timestamptz not null default now()
 );
+
+create table if not exists studio_machine (
+  id integer primary key check(id=1), seen timestamptz not null
+);
+create table if not exists studio_jobs (
+  ticket serial primary key, prospect integer not null, name text not null, requester text not null,
+  action text not null check(action in ('Generar','Regenerar','Revisar','Guion')),
+  state text not null, stage text not null, created timestamptz default now(), finished timestamptz,
+  lease text, beat timestamptz, locked boolean not null default false,
+  previous integer unique, original_url text, original_script text
+);
+create unique index if not exists studio_active on studio_jobs(prospect) where state in ('approval','queued','running');
+create unique index if not exists studio_single on studio_jobs(state) where state='running';
