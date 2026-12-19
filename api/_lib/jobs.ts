@@ -11,22 +11,24 @@ const expire=`update studio_jobs set state='error',stage='Conexión interrumpida
  where state='running' and beat < now()-interval '3 minutes'`;
 async function machine(b:Record<string,unknown>){
  if(b.op==="poll"){
+  if(b.protocol!==2)throw new HttpError(426,"Actualizá el ejecutor");
   await query(expire);
-  const [row]=await query(`with pulse as (
-   insert into studio_machine values(1,now()) on conflict(id) do update set seen=now() returning id
-  ), candidate as (
+  const [row]=await query(`with candidate as (
     select ticket from studio_jobs where state='queued' and not exists(select 1 from studio_jobs where state='running')
     order by ticket limit 1 for update skip locked
   ), claim as (
     update studio_jobs j set state='running',stage='Preparando ficha',lease=$1,beat=now()
     from candidate c where j.ticket=c.ticket and j.state='queued' returning j.*
-  ) select ticket,action,requester,lease,prospect as id from claim`,[randomUUID()]);
-  return {job:row??null};
+  ), pulse as (
+    insert into studio_machine(id,seen,active) values(1,now(),exists(select 1 from claim) or exists(select 1 from studio_jobs where state='running'))
+    on conflict(id) do update set seen=now(), active=excluded.active returning active
+  ) select ticket,action,requester,lease,prospect as id,active from pulse left join claim on true`,[randomUUID()]);
+  return {job:row?.ticket?row:null,retry:!!row?.active&&!row?.ticket};
  }
  const key=[intId(b.ticket),str(b.lease,64,"Ejecución")];
  const owns="ticket=$1 and lease=$2 and state='running'";
  if(b.op==="beat"||b.op==="lock"){
-  const [row]=await query(`with pulse as (update studio_machine set seen=now() where id=1)
+  const [row]=await query(`with pulse as (update studio_machine set seen=now(),active=true where id=1)
    update studio_jobs set stage=$3,beat=now(),locked=locked or $4::boolean where ${owns} returning ticket`,
    [...key,str(b.stage,150,"Etapa"),b.op==="lock"]);
   return {active:!!row};
@@ -94,8 +96,8 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  }
  if(b.op!=="status")throw new HttpError(400,"Operación inválida");
  await query(expire);
- const [pc]=await query("select seen>now()-interval '35 seconds' as online,seen from studio_machine where id=1");
+ const [pc]=await query("select seen>now()-case when active then interval '35 seconds' else interval '11 minutes' end as online,seen,active from studio_machine where id=1");
  const rows=await query(`select ticket,prospect as id,name,action,requester,state,stage,created,finished,locked,previous,state in ${active} as busy
  from studio_jobs where state in ${active} or ticket<$1 order by (state in ${active}) desc,ticket desc limit 2100`,[b.before?intId(b.before):2147483647]);
- return {online:pc?.online??false,seen:pc?.seen,jobs:rows};
+ return {active:pc?.active??false,online:pc?.online??false,seen:pc?.seen,jobs:rows};
 }

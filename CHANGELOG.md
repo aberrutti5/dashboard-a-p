@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.31.1 — 19/12/2026
+
+- La PC consulta al iniciar, cada 10 minutos en espera y cada 10 segundos en ejecución. Al terminar toma el siguiente trabajo sin esperar. El indicador de conexión distingue ambos ritmos.
+
 ## 1.31 — 19/12/2026
 
 - Prospectos incorpora la cola compartida, generación individual y por lote, variantes, revisión, guion y PDF. Trabajos muestra conexión, estado, historial, avisos, cancelación y reintentos. Pancho aprueba los pedidos de Agustín antes de usar su suscripción.

@@ -3,7 +3,7 @@ import {useApi} from "../api";
 import {personName} from "../types";
 import {DEMO} from "../config";
 type Job={id:number;ticket:number;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
-type State={online:boolean;seen:string|null;jobs:Job[]}
+type State={active?:boolean;online:boolean;seen:string|null;jobs:Job[]}
 const labels:Record<string,string>={approval:"Por aprobar",queued:"Pendientes",running:"En ejecución",done:"Completados",error:"Errores",cancelled:"Cancelados"}
 const action=(a:string)=>a==="Guion"?"Guion de venta":a+" boceto"
 const date=(s:string)=>new Date(s).toLocaleString("es-UY",{dateStyle:"short",timeStyle:"short"})
@@ -33,12 +33,26 @@ function useQueue(user:string){
     set(next);fail(false)
    }catch{if(seq===last.current)fail(true)}
  },[post,user])
+ const fast=offline||data.jobs.some(j=>j.state==="running"||j.state==="queued")
  useEffect(()=>{
    if(!enabled)return
-   void refresh()
-   const timer=setInterval(refresh,10000)
-   return ()=>{clearInterval(timer);last.current++}
- },[enabled,refresh])
+   const update=()=>{if(!document.hidden) void refresh()}
+   update()
+   const timer=setInterval(update,fast?10000:600000)
+   document.addEventListener("visibilitychange",update)
+   window.addEventListener("online",update)
+   return ()=>{
+     clearInterval(timer);last.current++
+     document.removeEventListener("visibilitychange",update)
+     window.removeEventListener("online",update)
+   }
+ },[enabled,refresh,fast])
+ useEffect(()=>{
+   if(!enabled||!data.online||!data.seen||offline)return
+   const until=Date.parse(data.seen)+(data.active?35000:660000)
+   const timer=setTimeout(()=>{if(!document.hidden)void refresh()},Math.max(10000,until-Date.now()+1000))
+   return ()=>clearTimeout(timer)
+ },[enabled,data,refresh,offline])
  async function submit(body:Record<string,unknown>){
    if(pending)return false
    wait(true)
@@ -55,13 +69,13 @@ function useQueue(user:string){
  const queued=jobs.filter(j=>j.state==="queued").sort((a,b)=>a.ticket-b.ticket)
  const rows=jobs.filter(j=>!filter||filter===j.state).sort((a,b)=>Number(b.busy)-Number(a.busy)||(a.busy?a.ticket-b.ticket:b.ticket-a.ticket))
  const panel=enabled&&<>
-  <details className="card work-list">
+  <details className="card work-list" onToggle={event=>{if(event.currentTarget.open)void refresh()}}>
    <summary><strong>Trabajos</strong> <span className={data.online&&!offline?"machine-on":"muted"}>{offline?"Sin conexión al servidor":!previous.current?"Consultando…":data.online?"PC conectada":"PC desconectada"}</span>
     <span className="muted small">{jobs.filter(j=>j.busy).length} activos · {jobs.filter(j=>j.state==="approval").length} por aprobar</span></summary>
    <div className="row-gap">
     {Object.entries({"":"Todos",...labels}).map(([key,label])=><button key={key} className={"btn small-btn "+(key===filter?"primary":"")} onClick={()=>{select(key);more(12)}}>{label} · {key?jobs.filter(j=>j.state===key).length:jobs.length}</button>)}
    </div>
-   {data.seen&&<small className="muted">Última conexión de la PC · {date(data.seen)}</small>}
+   {data.seen&&<small className="muted">Última conexión de la PC · {date(data.seen)}{data.online&&!offline&&!data.active&&" · En espera, consulta cada 10 minutos"}</small>}
    {!rows.length&&<p className="muted">Sin trabajos en esta vista.</p>}
    {rows.slice(0,limit).map(j=><article key={j.ticket}>
     <div><strong>{j.name} · {action(j.action)}</strong>

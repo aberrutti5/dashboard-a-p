@@ -210,3 +210,4 @@ create table if not exists studio_jobs (
 );
 create unique index if not exists studio_active on studio_jobs(prospect) where state in ('approval','queued','running');
 create unique index if not exists studio_single on studio_jobs(state) where state='running';
+ALTER TABLE studio_machine ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT false;
