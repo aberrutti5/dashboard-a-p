@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.32.1 — 19/12/2026
+
+- Quitamos el botón Plantillas de Prospectos. Se conservan los textos guardados para el seguimiento.
+- El ejecutor de Codex usa GPT-6.3 Astra con razonamiento muy alto (xhigh) en todos los trabajos. Claude Code sigue deshabilitado y queda reservado el alias opus para la futura conexión.
+
 ## 1.32 — 19/12/2026
 
 - Prospectos agrupa fotos y datos en «Sobre el negocio». La entrega presencial tiene tres pasos siempre visibles, con las acciones dentro de cada uno. Quitamos los atajos para copiar comandos.

@@ -1,0 +1,10 @@
+{
+  "codex": {
+    "model": "gpt-6.3-astra",
+    "reasoningEffort": "xhigh"
+  },
+  "claude": {
+    "model": "opus",
+    "enabled": false
+  }
+}

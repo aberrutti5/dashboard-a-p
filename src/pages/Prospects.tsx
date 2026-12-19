@@ -126,7 +126,7 @@ export default function Prospects() {
   const prospects = useResource<Prospect[]>("prospects");
   const templates = useResource<MessageTemplate[]>("prospects?templates=1");
   const [view, setView] = useState<View>("preparar");
-  const [panel, setPanel] = useState<"none" | "add" | "templates">("none");
+  const [panel, setPanel] = useState<"none" | "add">("none");
   const [openId, setOpenId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showRoute, setShowRoute] = useState(false);
@@ -197,7 +197,6 @@ export default function Prospects() {
             )}
             {enabled && <button className="btn batch-generate" disabled={!selected.length || pending}
               onClick={() => run("Generar", selected)}>Generar bocetos seleccionados</button>}
-            <button className={`btn ${panel === "templates" ? "primary" : ""}`} onClick={() => setPanel(panel === "templates" ? "none" : "templates")}>Plantillas</button>
             <button className={`btn ${panel === "add" ? "primary" : ""}`} onClick={() => setPanel(panel === "add" ? "none" : "add")}>Agregar</button>
           </div>
         </div>
@@ -220,9 +219,6 @@ export default function Prospects() {
 
       {panel === "add" && (
         <AddProspect onCreated={(p) => { prospects.setData((xs) => [p, ...(xs ?? [])]); setOpenId(p.id); setPanel("none"); setView("preparar"); }} />
-      )}
-      {panel === "templates" && templates.data && (
-        <Templates initial={templates.data} onSaved={(t) => templates.setData(t)} />
       )}
 
       <nav className="phases" aria-label="Fases">
@@ -767,50 +763,6 @@ function AddProspect({ onCreated }: { onCreated: (p: Prospect) => void }) {
       {error && <p className="alert">{error}</p>}
       <button className="btn primary" disabled={busy || !f.name.trim()}>{busy ? "Guardando…" : "Agregar"}</button>
     </form>
-  );
-}
-
-function Templates({ initial, onSaved }: { initial: MessageTemplate[]; onSaved: (t: MessageTemplate[]) => void }) {
-  const api = useApi();
-  const [list, setList] = useState(initial);
-  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const edit = (i: number, text: string) => { setList(list.map((t, j) => (j === i ? { ...t, text } : t))); setState("idle"); };
-
-  async function save() {
-    setState("saving");
-    try {
-      const saved = await api<MessageTemplate[]>("prospects", { method: "PUT", body: { templates: list } });
-      onSaved(saved);
-      setState("saved");
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
-      setState("idle");
-    }
-  }
-
-  return (
-    <section className="card templates">
-      <div className="card-head">
-        <h2>Plantillas de mensaje</h2>
-        <button className="btn primary" disabled={state !== "idle"} onClick={() => void save()}>
-          {state === "saving" ? "Guardando…" : state === "saved" ? "Guardadas" : "Guardar plantillas"}
-        </button>
-      </div>
-      <p className="muted small">
-        Se completan solas: <code>{"{negocio}"}</code>, <code>{"{angulo}"}</code>, <code>{"{firma}"}</code> (quien envía),{" "}
-        <code>{"{zona}"}</code>, <code>{"{rubro}"}</code>, <code>{"{boceto}"}</code> (el link a su boceto) y <code>{"{link}"}</code> (el cotizador). Son compartidas entre los dos.
-      </p>
-      {error && <p className="alert">{error}</p>}
-      <div className="template-grid">
-        {list.map((t, i) => (
-          <label key={t.id}>{t.label} · {t.lang === "en" ? "inglés" : "español"}
-            <textarea rows={5} value={t.text} onChange={(e) => edit(i, e.target.value)} />
-          </label>
-        ))}
-      </div>
-    </section>
   );
 }
 
