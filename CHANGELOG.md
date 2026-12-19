@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.29.1 — 19/12/2026
+
+- La ficha admite guiones de venta de hasta 15.000 caracteres.
+
 ## 1.29 — 17/12/2026
 
 - **Productos (uso interno).** Página nueva en el menú con tarjetas ilustradas de lo que podemos ofrecer. Cada una abre su detalle: qué es, el servicio paso a paso, precios, costos de terceros y lo que falta definir. El contenido vive solo en la base (tabla `products`) y se ve con la sesión iniciada; no está en el código porque el repo es público.
