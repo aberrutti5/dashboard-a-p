@@ -378,6 +378,14 @@ export default route({
         // Fecha en que pasó a fase 2 (se mantiene si solo cambia el link; se borra si se quita).
         if (col === "boceto_url") {
           sets.push(`boceto_at = case when $${params.length} = '' then null else coalesce(boceto_at, now()) end`);
+          if (!("review" in b)) {
+            const url = "$" + params.length + "::text";
+            sets.push(
+              "variant_reviews = case when boceto_url <> '' and boceto_url <> "+url+" then variant_reviews || jsonb_build_object(boceto_url,jsonb_build_object('text',review,'at',review_at)) else variant_reviews end",
+              "review = case when boceto_url = "+url+" then review else coalesce(variant_reviews -> ("+url+") ->> 'text','') end",
+              "review_at = case when boceto_url = "+url+" then review_at else (variant_reviews -> ("+url+") ->> 'at')::timestamptz end"
+            );
+          }
           // El elegido también queda entre las opciones (salvo que en el mismo pedido venga la lista entera).
           if (!("bocetos" in b)) sets.push(addBocetoSql(params.length));
         }

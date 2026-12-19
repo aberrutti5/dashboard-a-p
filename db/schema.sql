@@ -201,6 +201,8 @@ create table if not exists products (
 create table if not exists studio_machine (
   id integer primary key check(id=1), seen timestamptz not null
 );
+alter table prospects add column if not exists boceto_engines jsonb not null default '{}';
+alter table prospects add column if not exists variant_reviews jsonb not null default '{}';
 create table if not exists studio_jobs (
   ticket serial primary key, prospect integer not null, name text not null, requester text not null,
   action text not null check(action in ('Generar','Regenerar','Revisar','Guion')),
@@ -208,6 +210,8 @@ create table if not exists studio_jobs (
   lease text, beat timestamptz, locked boolean not null default false,
   previous integer unique, original_url text, original_script text
 );
+alter table studio_jobs add column if not exists notes text not null default '';
+alter table studio_jobs add column if not exists pitch_offers jsonb;
 create unique index if not exists studio_active on studio_jobs(prospect) where state in ('approval','queued','running');
 create unique index if not exists studio_single on studio_jobs(state) where state='running';
 ALTER TABLE studio_machine ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT false;

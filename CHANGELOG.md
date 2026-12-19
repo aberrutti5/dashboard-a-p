@@ -6,6 +6,13 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.32 — 19/12/2026
+
+- Prospectos agrupa fotos y datos en «Sobre el negocio». La entrega presencial tiene tres pasos siempre visibles, con las acciones dentro de cada uno. Quitamos los atajos para copiar comandos.
+- Generar y regenerar bocetos permite agregar aclaraciones. En lote se aplican a toda la selección. Las variantes conservan su revisión al cambiar de opción.
+- «Qué ofrecerle» pasa al diálogo del guion, con sugerencias para 12 rubros y una opción general. El PDF se descarga en el tercer paso.
+- La revisión se puede copiar y pegar al regenerar. Solo se admite la IA opuesta a la que creó esa versión. Claude Code está pendiente de conexión. Las versiones creadas por Codex o sin origen identificado no admiten revisión automática por ahora.
+
 ## 1.31.1 — 19/12/2026
 
 - La PC consulta al iniciar, cada 10 minutos en espera y cada 10 segundos en ejecución. Al terminar toma el siguiente trabajo sin esperar. El indicador de conexión distingue ambos ritmos.

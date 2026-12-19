@@ -3,7 +3,7 @@ import maplibregl, { type StyleSpecification } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApi } from "../api";
 import { ROUTE_START } from "../config";
-import { CHANNELS, type Prospect } from "../types";
+import { type Prospect } from "../types";
 import { Loading } from "./Loading";
 
 // Ruta para entregar en persona los de la fase 2.
@@ -279,7 +279,6 @@ export default function RouteMap({ prospects, me, onOpen, onClose }: { prospects
     }
   }
 
-  const channel = (p: Prospect) => CHANNELS.find((c) => c.id === p.channel)?.label ?? "";
   const missing = searching ? [] : prospects.filter((p) => !where.get(p.id));
   const done = where.size;
 
@@ -327,7 +326,7 @@ export default function RouteMap({ prospects, me, onOpen, onClose }: { prospects
                     <span className={`rm-pin ${approx ? "approx" : ""}`} aria-hidden>{i + 1}</span>
                     <div>
                       <strong>{s.p.name}</strong>
-                      <span className="muted small">{[s.p.address || s.p.zone, channel(s.p)].filter(Boolean).join(" · ")}</span>
+                      <span className="muted small">{s.p.address || s.p.zone}</span>
                       {approx && <span className="route-approx small">Aproximado, solo la zona</span>}
                     </div>
                   </button>

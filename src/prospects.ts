@@ -98,32 +98,18 @@ export function bocetoOptions(p: Prospect): string[] {
   return [...new Set(list)];
 }
 
-/** Comando para hacer el boceto en la compu (Claude Code, carpeta clips). */
-export const bocetoCommand = (p: Prospect) => `/boceto ${p.id} ${p.name}`;
-
-/** Comando para revisar el boceto antes de mandarlo (Claude Code, carpeta bocetos). */
-export const revisarCommand = (p: Prospect) => `/revisar ${p.id} ${p.name}`;
-
 /** "**Veredicto: Mandable con ajustes.**" → "Mandable con ajustes". */
 export const reviewVerdict = (md: string) => (md ?? "").match(/Veredicto:\s*\**\s*([^.*\n]+)/i)?.[1].trim() ?? "";
 
 /** La revisión de /revisar cuenta si existe y no pide rehacer el boceto. */
 export const reviewOk = (p: Prospect) => !!p.review?.trim() && !/rehacer/i.test(reviewVerdict(p.review));
 
-/** En persona no se manda un texto: se lleva un guion para decirlo. */
-export const spoken = (p: Prospect) => p.channel === "en_persona";
-
-/**
- * Lo que hay que tener listo para entregarle algo al negocio, en orden. Con todo hecho, pasa a «Lista para entregar».
- * Primero el canal, porque decide qué se prepara al final: un mensaje escrito o un guion para ir en persona.
- */
+/** Preparación para la visita presencial. */
 export function deliveryChecks(p: Prospect) {
   return [
-    { id: "canal", label: "Canal", done: !!p.channel },
     { id: "boceto", label: "Boceto", done: hasBoceto(p) },
     { id: "revision", label: "Revisión", done: reviewOk(p) },
-    { id: "oferta", label: "Qué ofrecerle", done: (p.offers ?? []).length > 0 },
-    { id: "mensaje", label: spoken(p) ? "Guion" : "Mensaje", done: !!p.message_ready_at },
+    { id: "guion", label: "Guion de venta", done: !!p.details?.script?.trim() },
   ];
 }
 
@@ -166,7 +152,7 @@ export function nextStep(p: Prospect, today = todayYmd()): { text: string; tone:
     const missing = deliveryChecks(p).filter((c) => !c.done).map((c) => c.label.toLowerCase());
     return { text: `Falta ${missing.length > 1 ? `${missing.slice(0, -1).join(", ")} y ${missing.at(-1)}` : missing[0]}`, tone: "" };
   }
-  if (ph === "lista") return { text: "Contactar", tone: "hot" };
+  if (ph === "lista") return { text: "Visitar", tone: "hot" };
   const due = !!p.next_followup && p.next_followup.slice(0, 10) <= today;
   if (p.status === "cliente") return { text: "Cliente", tone: "ok" };
   if (p.status === "respondio" || p.status === "interesado") {

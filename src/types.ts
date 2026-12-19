@@ -162,6 +162,7 @@ export type Prospect = {
   boceto_at: string | null;
   offers: string[];
   bocetos: string[];
+  boceto_engines?: Record<string, "codex" | "claude">;
   /** Última revisión del boceto (markdown de /revisar). Vacío = sin revisar. */
   review: string;
   review_at: string | null;

@@ -2,7 +2,7 @@ import {createContext,useContext,type ReactNode,useCallback,useEffect,useRef,use
 import {useApi} from "../api";
 import {personName} from "../types";
 import {DEMO} from "../config";
-type Job={id:number;ticket:number;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
+type Job={id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
 type State={active?:boolean;online:boolean;seen:string|null;jobs:Job[]}
 const labels:Record<string,string>={approval:"Por aprobar",queued:"Pendientes",running:"En ejecución",done:"Completados",error:"Errores",cancelled:"Cancelados"}
 const action=(a:string)=>a==="Guion"?"Guion de venta":a+" boceto"
@@ -79,7 +79,8 @@ function useQueue(user:string){
    {!rows.length&&<p className="muted">Sin trabajos en esta vista.</p>}
    {rows.slice(0,limit).map(j=><article key={j.ticket}>
     <div><strong>{j.name} · {action(j.action)}</strong>
-    <div className="small muted">#{j.ticket} · {personName(j.requester)} · {date(j.created)}{j.finished&&" → "+date(j.finished)}{j.previous&&" · Reintento de #"+j.previous}</div></div>
+    <div className="small muted">#{j.ticket} · {personName(j.requester)} · {date(j.created)}{j.finished&&" → "+date(j.finished)}{j.previous&&" · Reintento de #"+j.previous}</div>
+    {j.notes && <p className="small" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>Aclaraciones · {j.notes}</p>}</div>
     <span className={j.state==="error"?"danger":""}>{j.state==="queued"?"Puesto "+(queued.indexOf(j)+1)+" · ":""}{j.stage}</span>
     <div className="row-gap">
      {user==="pancho"&&j.state==="approval"&&<button className="btn primary small-btn" disabled={pending} onClick={()=>submit({op:"approve",ticket:j.ticket})}>Aprobar</button>}
