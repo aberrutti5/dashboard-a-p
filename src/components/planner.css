@@ -1,0 +1,51 @@
+body:has(dialog.planner[open]){overflow:hidden}
+dialog.planner{margin:auto;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 90px #0006;width:min(560px,96vw);max-width:96vw;max-height:94dvh;padding:22px;overscroll-behavior:contain;overflow-wrap:anywhere}
+dialog.planner[open],.planner form,.planner fieldset{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.planner::backdrop{background:#040b15ab;backdrop-filter:blur(4px)}
+.planner.wide-plan{width:min(1130px,96vw)}
+.planner header,.planner footer,.it-tools,.it-title,.it-chosen{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.planner header{justify-content:space-between}
+.planner header small{font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.11em}
+.planner h2{margin:3px 0;font-size:1.38rem}
+.planner fieldset{margin:0;padding:0;border:0;min-width:0}
+.planner label{display:grid;gap:6px;min-width:0;color:var(--ink);font-size:.86rem}
+.planner input,.planner textarea,.planner select{min-width:0;max-width:100%;background:var(--bg);font-size:.95rem;min-height:39px}
+.planner .it-check{display:flex;align-items:center;gap:9px;cursor:pointer}
+.planner .it-check input{width:18px;height:18px;min-height:0;accent-color:var(--accent);margin:0}
+.planner footer{justify-content:flex-end;border-top:1px solid var(--line);padding-top:14px}
+.it-chosen{max-height:90px;overflow:auto;gap:5px}
+.it-chosen span,.it-grade{background:color-mix(in srgb,var(--accent) 10%,var(--bg));padding:4px 9px;border-radius:20px;font-size:.79rem;color:var(--ink)}
+.it-ai,.it-grid,.it-layout,.it-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.it-ai{background:var(--bg);padding:3px;border-radius:10px;gap:3px}
+.it-ai button{border:1px solid transparent;color:var(--muted);padding:10px 2px;background:none;font:inherit;font-weight:600;font-size:.88rem;border-radius:8px}
+.it-ai button:disabled{opacity:.6}
+.it-ai button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--bg));color:var(--accent)}
+.it-grid.thirds{grid-template-columns:repeat(3,minmax(0,1fr))}
+.it-stats{grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-radius:12px;padding:14px}
+.it-stats b{display:block;font-size:1.12rem;margin-top:4px}
+.it-stats small,.it-card small{color:var(--muted)}
+.it-tools>:first-child{margin-right:auto}
+.it-layout{align-items:start;gap:18px}
+.it-map,.trip-map{height:330px;position:relative;overflow:hidden;border-radius:12px;background:var(--bg);margin-bottom:12px}
+.trip-sketch{position:absolute;inset:0;text-align:center;background:var(--bg);color:var(--muted);font-size:.84rem}
+.trip-pin{background:#006b99;color:white;border-radius:50%;border:2px solid white;width:29px;height:29px;display:grid;place-items:center;font-weight:700;box-shadow:0 2px 6px #0004}
+.it-list{display:grid;gap:10px;max-height:60vh;overflow:auto;padding-right:4px}
+.it-card{padding:15px;border:1px solid var(--line);border-radius:12px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.it-card p,.planner p{margin:4px 0;font-size:.9rem;line-height:1.55}
+.it-title b{background:var(--accent);color:#071c26;border-radius:50%;min-width:26px;height:26px;display:grid;place-items:center}
+.it-title span{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600;font-size:.88rem;margin-left:auto}
+.it-grade{display:inline-block;padding:2px 7px;background:color-mix(in srgb,#e9ac36 16%,var(--bg))}
+.it-grade.q2{background:color-mix(in srgb,var(--ok) 16%,var(--bg))}
+.it-grade.q0{background:color-mix(in srgb,#e86453 15%,var(--bg))}
+.it-card summary{color:var(--muted);font-size:.85rem;cursor:pointer}
+.planner progress{width:100%;accent-color:var(--accent)}
+.planner [role=alert],.planner [role=status]{position:sticky;bottom:0;padding:10px;background:var(--bg);border-radius:8px}
+@media(max-width:790px){
+ .it-layout{grid-template-columns:minmax(0,1fr)}.it-list{max-height:none;overflow:visible}
+ .it-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.it-stats b{font-size:1rem}
+ .it-tools strong{width:100%}.trip-map{height:240px}dialog.planner{padding:15px}
+ .planner .btn{font-size:.84rem;padding:8px 10px}
+ .planner input,.planner textarea,.planner select{font-size:16px}
+ .planner label{font-size:.8rem}
+}
+.it-later{margin-top:12px;border-left:3px solid #d69939;background:var(--bg)}

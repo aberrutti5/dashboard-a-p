@@ -18,6 +18,7 @@ import {
 type View = Phase | "descartado";
 
 // El mapa (Leaflet) se carga recién cuando se abre la ruta.
+const Planner = lazy(() => import("../components/Planner"));
 const RouteMap = lazy(() => import("../components/RouteMap"));
 
 function MapIcon() {
@@ -30,7 +31,7 @@ function MapIcon() {
 }
 
 type RunAction = (action: "Generar" | "Regenerar" | "Revisar" | "Guion") => void;
-type SketchRequest = { action: "Generar" | "Regenerar" | "Guion"; p?: Prospect; ids: number[]; name: string };
+type SketchRequest = { action: "Generar" | "Regenerar" | "Guion" | "Revisar"; p?: Prospect; ids: number[]; name: string };
 
 function SketchDialog({ request, onClose, onGenerate }: {
   request: SketchRequest;
@@ -41,11 +42,12 @@ function SketchDialog({ request, onClose, onGenerate }: {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const many = request.ids.length > 1;
+  const review = request.action === "Revisar";
   const pitch = request.action === "Guion";
   const replacing = pitch && !!request.p?.details?.script;
   const group = salesOffers(request.p?.category || "", request.p?.details?.type);
   const [selected, select] = useState(() => group.options.filter(o => request.p?.offers?.includes(o)));
-  const title = pitch ? (replacing ? "Regenerar guion de venta" : "Generar guion de venta") : request.action === "Regenerar" ? "Regenerar boceto" : many ? "Generar bocetos" : "Generar boceto";
+  const title = review ? "Revisar boceto" : pitch ? (replacing ? "Regenerar guion de venta" : "Generar guion de venta") : request.action === "Regenerar" ? "Regenerar boceto" : many ? "Generar bocetos" : "Generar boceto";
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -94,11 +96,11 @@ function SketchDialog({ request, onClose, onGenerate }: {
           </label>)}
           {replacing && <small>Al terminar, el nuevo guion reemplazará al actual.</small>}
         </div>}
-        <label>
+        {review ? <small className="muted">No se registró qué IA creó esta versión. Elegí con cuál revisarla.</small> : <label>
           <span>{many ? "Aclaraciones para todos" : "Aclaraciones"} <span className="muted">(opcional)</span></span>
           <textarea name="notes" rows={pitch ? 2 : 4} maxLength={request.action === "Regenerar" ? 30000 : 2000} readOnly={sending}
             placeholder={pitch ? "¿Qué más querés destacar en la visita?" : "Por ejemplo, destacá la terraza y usá tonos cálidos."} />
-        </label>
+        </label>}
         {failed && <p role="alert">No se pudo confirmar el pedido. Revisá Trabajos antes de reintentar.</p>}
         <div className="row-gap">
           <button type="button" className="btn" disabled={sending} onClick={onClose}>Cancelar</button>
@@ -129,6 +131,7 @@ export default function Prospects() {
   const [panel, setPanel] = useState<"none" | "add">("none");
   const [openId, setOpenId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [planner, plan] = useState<"new" | "saved" | null>(null);
   const [showRoute, setShowRoute] = useState(false);
   const { me } = useMe();
 
@@ -140,7 +143,8 @@ export default function Prospects() {
   const [request, setRequest] = useState<SketchRequest | null>(null);
   async function run(action:string,ids:number[]){
     if(!ids.length||pending)return
-    if (action === "Generar" || action === "Regenerar" || action === "Guion") {
+    const target = all.find(x=>x.id===ids[0]);
+    if ((action === "Revisar" && !target?.boceto_engines?.[target.boceto_url]) || action === "Generar" || action === "Regenerar" || action === "Guion") {
       const p = ids.length === 1 ? all.find(p => p.id === ids[0]) : undefined;
       setRequest({ action, ids, name: p?.name || ids.length + " negocios seleccionados", p });
       return;
@@ -157,9 +161,11 @@ export default function Prospects() {
       .filter((p) => (view === "descartado" ? p.status === "descartado" : phase(p) === view))
       .sort((a, b) => hot(a) - hot(b) || score(b) - score(a));
   }, [all, view, today]);
-  const eligible = (p:Prospect)=> !hasBoceto(p) && !busy(p.id) && p.status!=="descartado";
+  const eligible = (p:Prospect)=> p.status!=="descartado";
   const available = list.filter(eligible).map(p=>p.id);
   const selected = available.filter(id=>picked.includes(id));
+  const routePicks = all.filter(p=>eligible(p) && picked.includes(p.id));
+  const batch = list.filter(p=>selected.includes(p.id) && !hasBoceto(p) && !busy(p.id)).map(p=>p.id);
   const count = (v: View) => all.filter((p) => (v === "descartado" ? p.status === "descartado" : phase(p) === v)).length;
   const open = all.find((p) => p.id === openId) ?? null;
 
@@ -195,8 +201,10 @@ export default function Prospects() {
                 <MapIcon />
               </button>
             )}
-            {enabled && <button className="btn batch-generate" disabled={!selected.length || pending}
-              onClick={() => run("Generar", selected)}>Generar bocetos seleccionados</button>}
+            <button className="btn" onClick={()=>plan("saved")}>Mis rutas</button>
+            {enabled && <button className="btn primary" disabled={!routePicks.length} onClick={()=>plan("new")}>Generar ruta{routePicks.length ? " ("+routePicks.length+")" : ""}</button>}
+            {enabled && <button className="btn batch-generate" disabled={!batch.length || pending}
+              onClick={() => run("Generar", batch)}>Generar bocetos seleccionados{batch.length ? " ("+batch.length+")" : ""}</button>}
             <button className={`btn ${panel === "add" ? "primary" : ""}`} onClick={() => setPanel(panel === "add" ? "none" : "add")}>Agregar</button>
           </div>
         </div>
@@ -204,12 +212,13 @@ export default function Prospects() {
 
       {request && <SketchDialog request={request} onClose={() => setRequest(null)}
         onGenerate={async (notes, offers) => {
-          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers});
+          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers, legacyUrl:request.action==="Revisar"?request.p?.boceto_url:undefined});
           if (ok) pick(old => old.filter(id => !request.ids.includes(id)));
           return ok;
         }} />}
+      {planner && <Suspense fallback={<Loading />}><Planner all={all} selected={routePicks} me={me.id} saved={planner==="saved"} close={()=>plan(null)} /></Suspense>}
+      {routePicks.length>0 && <div className="row-gap small muted">{routePicks.length} seleccionados entre todas las fases · {batch.length} sin boceto disponibles en esta fase <button className="link" onClick={()=>pick([])}>Limpiar selección</button></div>}
       {workPanel}
-      <Checklist />
 
       {showRoute && (
         <Suspense fallback={null}>
@@ -257,7 +266,7 @@ export default function Prospects() {
                     title="Seleccionar todos los disponibles de esta fase" disabled={!available.length}
                     ref={el => { if (el) el.indeterminate = selected.length > 0 && selected.length < available.length }}
                     checked={!!available.length && selected.length === available.length}
-                    onChange={e => pick(e.target.checked ? available : [])} />
+                    onChange={e => pick([...picked.filter(id=>!available.includes(id)), ...(e.target.checked ? available : [])])} />
                 </th>}
                 <th>Negocio</th>
                 <th className="opt">Rubro · zona</th>
@@ -271,14 +280,13 @@ export default function Prospects() {
               {list.map((p) => {
                 const step = nextStep(p, today);
                 const job = enabled && jobs.find(j => j.id === p.id);
-                const reason = busy(p.id) ? "En proceso" : hasBoceto(p) ? "Ya tiene boceto" :
-                  p.status === "descartado" ? "Descartado" : "Seleccionar " + p.name;
+                const reason = p.status === "descartado" ? "Descartado" : "Seleccionar " + p.name;
                 return (
                   <tr key={p.id} className={p.id === openId ? "selected" : ""} onClick={() => setOpenId(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpenId(p.id)}>
                     {enabled && <td className="pick-cell" title={reason} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                       <input type="checkbox" className="pick-box" aria-label={"Seleccionar " + p.name}
                         disabled={!eligible(p)} checked={selected.includes(p.id)}
-                        onChange={e => pick(e.target.checked ? [...selected, p.id] : selected.filter(id => id !== p.id))} />
+                        onChange={e => pick(e.target.checked ? [...picked, p.id] : picked.filter(id => id !== p.id))} />
                     </td>}
                     <td><div className="name-cell">
                       {p.details?.photos?.[0] ? <img className="thumb" src={p.details.photos[0]} alt="" loading="lazy" /> : <span className="thumb empty" aria-hidden>{p.name.charAt(0)}</span>}
@@ -408,7 +416,7 @@ function Delivery({ p, onRun, onSave }: {
   const exists = hasBoceto(p);
   const creator = p.boceto_engines?.[p.boceto_url];
   const reviewer = creator === "claude" ? "ChatGPT Codex" : creator === "codex" ? "Claude Code" : "";
-  const canReview = exists && creator === "claude";
+  const canReview = exists && (!creator || creator === "claude");
   const script = !!p.details?.script?.trim();
   const checks = deliveryChecks(p);
   const current = checks.find((c) => !c.done)?.id ?? null;
@@ -423,7 +431,7 @@ function Delivery({ p, onRun, onSave }: {
     boceto: (
       <>
         <div className="row-gap">
-          {exists && <a className="btn primary small-btn" href={mockupUrl(p) + "?preview=1"} target="_blank" rel="noreferrer">Ver boceto</a>}
+          {exists && <a className="btn primary small-btn" href={p.boceto_url.startsWith("http://127.0.0.1:") ? p.boceto_url : mockupUrl(p) + "?preview=1"} target="_blank" rel="noreferrer">Ver boceto</a>}
           {enabled && <button className={exists ? "btn small-btn" : "btn primary small-btn"} disabled={disabled}
             onClick={() => onRun(exists ? "Regenerar" : "Generar")}>
             {exists ? "Regenerar boceto" : "Generar boceto"}
@@ -442,7 +450,7 @@ function Delivery({ p, onRun, onSave }: {
           </button>
         </div>}
         {enabled && exists && <small className="muted">
-          {!reviewer ? "IA de origen desconocida. No se puede asignar la revisión." :
+          {!reviewer ? "IA de origen desconocida · Elegí quién revisa." :
             canReview ? "Revisión con ChatGPT Codex" : "Revisión con Claude Code · Pendiente de conexión"}
         </small>}
       </>
@@ -763,54 +771,6 @@ function AddProspect({ onCreated }: { onCreated: (p: Prospect) => void }) {
       {error && <p className="alert">{error}</p>}
       <button className="btn primary" disabled={busy || !f.name.trim()}>{busy ? "Guardando…" : "Agregar"}</button>
     </form>
-  );
-}
-
-const CHECKLIST: { id: string; text: string; why: string }[] = [
-  { id: "cotizador", text: "El cotizador abre con un link público en el celular", why: "Es lo que se manda cuando dicen que sí." },
-  { id: "numero", text: "Número propio de WhatsApp Business con foto, nombre del estudio, descripción y horario", why: "Un perfil de empresa da confianza; un número personal se ve como spam." },
-  { id: "calentado", text: "El número ya se usó unos días con contactos conocidos antes de escribir a desconocidos", why: "Los números nuevos que escriben a muchos desconocidos se bloquean." },
-  { id: "portfolio", text: "Ejemplos para mostrar: Probat, Sentir Salud y una maqueta por rubro", why: "La primera duda es «¿quiénes son?»: lo resuelve ver trabajos." },
-  { id: "boceto", text: "Algo personalizado para cada negocio (boceto o captura con su nombre)", why: "Mostrar antes de explicar es lo que más respuestas trae." },
-  { id: "respuesta", text: "Alguien responde en menos de una hora durante el horario comercial", why: "Contestar rápido a quien responde multiplica las chances de cerrar." },
-  { id: "baja", text: "Si alguien dice que no, se descarta con el motivo y no se le escribe más", why: "La ley 18.331 permite pedir no recibir publicidad; además evita reportes." },
-];
-
-/** Lo que tiene que estar listo de nuestro lado antes de contactar. Es compartida entre los dos. */
-function Checklist() {
-  const api = useApi();
-  const saved = useResource<Record<string, boolean>>("prospects?checklist=1");
-  const done = saved.data ?? {};
-  const ready = CHECKLIST.filter((c) => done[c.id]).length;
-
-  async function toggle(id: string) {
-    const next = { ...done, [id]: !done[id] };
-    saved.setData(next);
-    try {
-      saved.setData(await api<Record<string, boolean>>("prospects", { method: "PUT", body: { checklist: next } }));
-    } catch {
-      void saved.reload();
-    }
-  }
-
-  if (!saved.data) return null;
-  return (
-    <details className={`card checklist ${ready === CHECKLIST.length ? "ok" : ""}`}>
-      <summary>
-        <strong>Antes de contactar</strong>{" "}
-        <span className={`pill ${ready === CHECKLIST.length ? "" : "warn"}`}>{ready} de {CHECKLIST.length} listos</span>
-      </summary>
-      <ul>
-        {CHECKLIST.map((c) => (
-          <li key={c.id}>
-            <label className="check">
-              <input type="checkbox" checked={!!done[c.id]} onChange={() => void toggle(c.id)} />
-              <span>{c.text}<small className="muted">{c.why}</small></span>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }
 

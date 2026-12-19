@@ -5,7 +5,7 @@ import {DEMO} from "../config";
 type Job={id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
 type State={active?:boolean;online:boolean;seen:string|null;jobs:Job[]}
 const labels:Record<string,string>={approval:"Por aprobar",queued:"Pendientes",running:"En ejecución",done:"Completados",error:"Errores",cancelled:"Cancelados"}
-const action=(a:string)=>a==="Guion"?"Guion de venta":a+" boceto"
+const action=(a:string)=>a==="Ruta"?"Generar ruta":a==="Guion"?"Guion de venta":a+" boceto"
 const date=(s:string)=>new Date(s).toLocaleString("es-UY",{dateStyle:"short",timeStyle:"short"})
 function useQueue(user:string){
  const api=useApi()
@@ -85,14 +85,14 @@ function useQueue(user:string){
     <div className="row-gap">
      {user==="pancho"&&j.state==="approval"&&<button className="btn primary small-btn" disabled={pending} onClick={()=>submit({op:"approve",ticket:j.ticket})}>Aprobar</button>}
      {j.busy&&!j.locked&&(user==="pancho"||user===j.requester)&&<button className="btn small-btn" disabled={pending} onClick={()=>submit({op:"cancel",ticket:j.ticket})}>Cancelar</button>}
-     {["error","cancelled"].includes(j.state)&&!jobs.some(x=>x.previous===j.ticket||x.id===j.id&&x.busy)&&<button className="btn small-btn" disabled={pending} onClick={()=>submit({op:"retry",ticket:j.ticket})}>Reintentar</button>}
+     {(j.action!=="Ruta"||user===j.requester)&&["error","cancelled"].includes(j.state)&&!jobs.some(x=>x.previous===j.ticket||x.id===j.id&&x.busy)&&<button className="btn small-btn" disabled={pending} onClick={()=>submit({op:"retry",ticket:j.ticket})}>Reintentar</button>}
     </div>
    </article>)}
    {limit<rows.length&&<button className="btn" onClick={()=>more(limit+25)}>Ver más</button>}
   </details>
  </>
  const alert=notice&&<div className="job-note" role="status">{notice}<button className="link" onClick={()=>notify("")}>Cerrar</button></div>
- return {jobs,enabled,pending,panel,submit,alert}
+ return {jobs,enabled,pending,panel,submit,alert,refresh}
 }
 
 const Context=createContext<ReturnType<typeof useQueue>|null>(null)

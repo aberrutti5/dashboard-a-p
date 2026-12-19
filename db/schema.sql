@@ -210,7 +210,11 @@ create table if not exists studio_jobs (
   lease text, beat timestamptz, locked boolean not null default false,
   previous integer unique, original_url text, original_script text
 );
+alter table studio_jobs add column if not exists route_input jsonb;
+alter table studio_jobs add column if not exists route_result jsonb;
+DO $$ BEGIN IF NOT EXISTS (select 1 from pg_constraint where conrelid='studio_jobs'::regclass and conname='studio_actions_v2') THEN ALTER TABLE studio_jobs DROP CONSTRAINT IF EXISTS studio_jobs_action_check, ADD CONSTRAINT studio_actions_v2 CHECK(action in ('Generar','Regenerar','Revisar','Guion','Ruta')); END IF; END $$;
 alter table studio_jobs add column if not exists notes text not null default '';
+alter table studio_jobs add column if not exists legacy_review boolean not null default false;
 alter table studio_jobs add column if not exists pitch_offers jsonb;
 create unique index if not exists studio_active on studio_jobs(prospect) where state in ('approval','queued','running');
 create unique index if not exists studio_single on studio_jobs(state) where state='running';

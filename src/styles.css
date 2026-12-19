@@ -464,11 +464,9 @@ a.btn.primary { color: var(--brand-ink); }
 .add-form { display: grid; gap: 12px; }
 .per-day { margin: -6px 0 0; }
 .per-day select { width: auto; padding: 2px 6px; }
-.why summary, .checklist summary { cursor: pointer; }
+.why summary { cursor: pointer; }
 .why summary { color: var(--muted); font-size: .85rem; }
 .why ul { margin: 6px 0 0; padding-left: 18px; font-size: .85rem; }
-.checklist ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
-.checklist.ok { border-color: var(--ok); }
 .check { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); font-size: .92rem; }
 .check input { width: auto; margin-top: 3px; }
 .check small { display: block; font-size: .8rem; }

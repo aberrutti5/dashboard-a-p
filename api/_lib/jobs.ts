@@ -9,6 +9,35 @@ const actions=["Generar","Regenerar","Revisar","Guion"] as const;
 const active="('approval','queued','running')";
 const expire=`update studio_jobs set state='error',stage='Conexión interrumpida. Verificá el resultado antes de reintentar.',finished=now()
  where state='running' and beat < now()-interval '3 minutes'`;
+const hhmm=/^([01]\d|2[0-3]):[0-5]\d$/;
+async function routeInput(b:Record<string,unknown>){
+ const invalid=new HttpError(400,"Revisá los datos de la ruta (hasta 40 comercios).");
+ if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>40)throw invalid;
+ const ids=b.ids.map(x=>intId(x));
+ const date=str(b.date,10,"Fecha"),time=str(b.time,5,"Salida"),limit=str(b.limit,5,"Límite");
+ const {duration,buffer,minutes,history,traffic}=b;
+ const n=ids.length+1+(b.back===true?1:0);
+ if(new Set(ids).size!==ids.length||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||!hhmm.test(time)||(limit&&(!hhmm.test(limit)||limit<=time))
+    ||[duration,buffer,traffic].some(x=>typeof x!=="number"||!Number.isInteger(x)||x<0||x>180)||duration===0
+    ||!Array.isArray(minutes)||minutes.length!==n||minutes.some(row=>!Array.isArray(row)||row.length!==n||row.some(v=>!Number.isFinite(v)||v<0||v>100000))
+    ||!Array.isArray(history)||history.length!==ids.length||JSON.stringify(history).length>40000)throw invalid;
+ const mode=oneOf(b.mode,["balanced","short","count","opportunity"],"Modo");
+ const shops=await query(`select id,name,category,zone,details->'hours' as hours,left((details->'reviews')::text,1200) as reviews
+ from prospects where id=any($1::int[]) and status<>'descartado' order by array_position($1::int[],id)`,[ids]);
+ if(shops.length!==ids.length)throw invalid;
+ return {ids,date,time,limit,duration,buffer,traffic,back:b.back===true,mode,minutes,history,shops,notes:str(b.notes,1000,"Aclaraciones")};
+}
+
+async function enqueueRoute(user:string,input:Awaited<ReturnType<typeof routeInput>>,previous:number|null){
+ // Las claves negativas reservan un único trabajo de ruta activo por persona, sin bloquear fichas.
+ const [row]=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,notes,route_input)
+ values($1,$2,$3,'Ruta',$4,$5,$6,$7,$8::jsonb) on conflict do nothing returning ticket,state`,
+ [user==="pancho"?-1:-2,input.date+" · "+input.shops.map(s=>s.name).join(", ").slice(0,150),user,user==="pancho"?"queued":"approval",
+ user==="pancho"?"En cola":"Esperando aprobación de Pancho",previous,input.notes,JSON.stringify(input)]);
+ if(!row)throw new HttpError(409,"Ya hay una ruta en curso o un reintento. Consultá Mis rutas.");
+ return {...row,count:1};
+}
+
 async function machine(b:Record<string,unknown>){
  if(b.op==="poll"){
   if(b.protocol!==2)throw new HttpError(426,"Actualizá el ejecutor");
@@ -16,9 +45,9 @@ async function machine(b:Record<string,unknown>){
   // Este dispositivo solo ejecuta Codex. Descartar revisiones incompatibles pendientes.
   await query(`update studio_jobs j set state='error',finished=now(),stage='La versión cambió o requiere otra IA'
     where j.action='Revisar' and j.state='queued' and not exists
-      (select 1 from prospects p where p.id=j.prospect and p.boceto_url=j.original_url and p.boceto_engines->>j.original_url='claude')`);
+      (select 1 from prospects p where p.id=j.prospect and p.boceto_url=j.original_url and (p.boceto_engines->>p.boceto_url='claude' or (j.legacy_review and p.boceto_engines->>p.boceto_url is null)))`);
   const [row]=await query(`with candidate as (
-    select ticket from studio_jobs where state='queued' and (action<>'Revisar' or exists(select 1 from prospects p where p.id=studio_jobs.prospect and p.boceto_url=studio_jobs.original_url and p.boceto_engines->>p.boceto_url='claude')) and (notes='' or $2::boolean) and (pitch_offers is null or $3::boolean) and not exists(select 1 from studio_jobs where state='running')
+    select ticket from studio_jobs where state='queued' and (action<>'Ruta' or $4::boolean) and (action<>'Revisar' or exists(select 1 from prospects p where p.id=studio_jobs.prospect and p.boceto_url=studio_jobs.original_url and (p.boceto_engines->>p.boceto_url='claude' or (studio_jobs.legacy_review and p.boceto_engines->>p.boceto_url is null)))) and (notes='' or $2::boolean) and (pitch_offers is null or $3::boolean) and not exists(select 1 from studio_jobs where state='running')
     order by ticket limit 1 for update skip locked
   ), claim as (
     update studio_jobs j set state='running',stage='Preparando ficha',lease=$1,beat=now()
@@ -26,7 +55,7 @@ async function machine(b:Record<string,unknown>){
   ), pulse as (
     insert into studio_machine(id,seen,active) values(1,now(),exists(select 1 from claim) or exists(select 1 from studio_jobs where state='running'))
     on conflict(id) do update set seen=now(), active=excluded.active returning active
-  ) select ticket,action,notes,pitch_offers as offers,requester,lease,prospect as id,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true]);
+  ) select ticket,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true]);
   return {job:row?.ticket?row:null,retry:!!row?.active&&!row?.ticket};
  }
  const key=[intId(b.ticket),str(b.lease,64,"Ejecución")];
@@ -38,7 +67,7 @@ async function machine(b:Record<string,unknown>){
   return {active:!!row};
  }
  if(b.op==="read"){
-  const [p]=await query(`select p.* from prospects p join studio_jobs j on p.id=j.prospect where ${owns} and (j.action<>'Revisar' or (p.boceto_url=j.original_url and p.boceto_engines->>p.boceto_url='claude'))`,key);
+  const [p]=await query(`select p.* from prospects p join studio_jobs j on p.id=j.prospect where ${owns} and (j.action<>'Revisar' or (p.boceto_url=j.original_url and (p.boceto_engines->>p.boceto_url='claude' or (j.legacy_review and p.boceto_engines->>p.boceto_url is null))))`,key);
   return {p};
  }
  if(b.op==="error"){
@@ -46,6 +75,19 @@ async function machine(b:Record<string,unknown>){
   return {};
  }
  if(b.op!=="finish")throw new HttpError(400,"Operación inválida");
+ if(b.action==="Ruta"){
+  const [job]=await query<{ids:number[]}>(`select route_input->'ids' as ids from studio_jobs where ${owns} and action='Ruta'`,key);
+  if(!job)throw new HttpError(409,"Ruta cancelada");
+  const result=Object.fromEntries(job.ids.map(id=>{
+   const item=(b.value as Record<number,Record<string,unknown>>)?.[id];
+   const ideal=str(item?.ideal,5,"Hora"),why=str(item?.why,250,"Motivo");
+   if(!hhmm.test(ideal)||!why)throw new HttpError(400,"Recomendación inválida");
+   return [id,{ideal,why}];
+  }));
+  const saved=await query(`update studio_jobs set route_result=$3::jsonb,state='done',stage='Listo',finished=now() where ${owns} and action='Ruta' returning ticket`,[...key,JSON.stringify(result)]);
+  if(!saved.length)throw new HttpError(409,"Ruta cancelada");
+  return {ok:true};
+ }
  const action=oneOf(b.action,actions,"Acción");
  const value=str(b.value,action==="Guion"?15000:action==="Revisar"?30000:500,"Resultado");
  if(!value)throw new HttpError(400,"Falta resultado");
@@ -57,7 +99,7 @@ async function machine(b:Record<string,unknown>){
   (action==="Generar"?",boceto_url=$4,boceto_at=now(),message=case when p.message='' then $5 else p.message end,message_ready_at=null":"");
  const [result]=await query(`with job as (select * from studio_jobs where ${owns} and action=$3 for update),
  saved as (update prospects p set ${set},updated_at=now() from job j where p.id=j.prospect and p.status<>'descartado'
-  and p.boceto_url=j.original_url and (j.action<>'Revisar' or p.boceto_engines->>p.boceto_url='claude') and (j.action<>'Guion' or (p.details->>'script') is not distinct from j.original_script) returning p.id)
+  and p.boceto_url=j.original_url and (j.action<>'Revisar' or (p.boceto_engines->>p.boceto_url='claude' or (j.legacy_review and p.boceto_engines->>p.boceto_url is null))) and (j.action<>'Guion' or (p.details->>'script') is not distinct from j.original_script) returning p.id)
  update studio_jobs set state='done',stage='Listo',finished=now() where ticket=$1 and exists(select 1 from saved) returning ticket`,
  [...key,action,value,...(action==="Generar"?[str(b.message,5000,"Borrador")]:[])]);
  if(!result)throw new HttpError(409,"La ficha cambió o se canceló el trabajo");
@@ -72,14 +114,26 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  const {id:user}=await requireMember(req);
  if(!token.startsWith("s_")||!["pancho","agustin"].includes(user))throw new HttpError(403,"Sesión no autorizada");
  if(b.op!=="status" && await usesInitialPassword(user))throw new HttpError(403,"Cambiá la contraseña inicial en Ajustes para solicitar trabajos.");
+ if(b.op==="route")return enqueueRoute(user,await routeInput(b),null);
+ if(b.op==="routeResult"){
+  const [row]=await query(`select ticket,state,stage,route_input - 'shops' - 'history' - 'minutes' as config,route_result as advice
+    from studio_jobs where action='Ruta' and requester=$1 and ticket=$2`,[user,intId(b.ticket)]);
+  if(!row)throw new HttpError(404,"Ruta no encontrada");
+  return row;
+ }
  if(b.op==="enqueue"||b.op==="retry"){
   let ids=b.ids,action=b.action,rawNotes=b.notes,offers=b.offers;
+  let legacy=str(b.legacyUrl,500,"Versión");
   let previous:number|null=null;
   if(b.op==="retry"){
     previous=intId(b.ticket);
-    const [old]=await query("select prospect,action,notes,pitch_offers from studio_jobs where ticket=$1 and state in ('error','cancelled')",[previous]);
+    const [old]=await query("select prospect,action,route_input,requester,notes,pitch_offers,legacy_review,original_url from studio_jobs where ticket=$1 and state in ('error','cancelled')",[previous]);
     if(!old)throw new HttpError(409,"No se puede reintentar");
-    ids=[old.prospect]; action=old.action; rawNotes=old.notes; offers=old.pitch_offers;
+    if(old.action==="Ruta"){
+      if(old.requester!==user)throw new HttpError(403,"Solo puede reintentar quien pidió la ruta");
+      return enqueueRoute(user,await routeInput(old.route_input as Record<string,unknown>),previous);
+    }
+    legacy=old.legacy_review?String(old.original_url):''; ids=[old.prospect]; action=old.action; rawNotes=old.notes; offers=old.pitch_offers;
   }
   const a=oneOf(action,actions,"Acción");
   if(!Array.isArray(ids)||!ids.length||ids.length>2000||(ids.length>1&&a!=="Generar"))throw new HttpError(400,"Selección inválida");
@@ -92,11 +146,11 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
     if(items.some(o=>!o || /[^\p{L} ,.-]/u.test(o)))throw new HttpError(400,"Oferta inválida");
     choices=JSON.stringify([...new Set(items)]);
   }
-  const inserted=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,original_url,original_script,notes,pitch_offers)
-   select id,name,$2,$3,$4,$5,$6,boceto_url,details->>'script',$7,$8::jsonb from prospects where id=any($1::int[]) and status<>'descartado'
-   and ($3<>'Revisar' or boceto_engines->>boceto_url='claude') and ($3='Guion' or ($3='Generar')=(boceto_url='')) order by array_position($1::int[],id)
-   on conflict do nothing returning ticket`,[ids.map(id=>intId(id)),user,a,user==="pancho"?"queued":"approval",user==="pancho"?"En cola":"Esperando aprobación de Pancho",previous,notes,choices]);
-  if(a==="Revisar" && !inserted.length)throw new HttpError(409,"Codex solo puede revisar una versión de Claude Code disponible y sin trabajos activos.");
+  const inserted=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,original_url,original_script,notes,pitch_offers,legacy_review)
+   select id,name,$2,$3,$4,$5,$6,boceto_url,details->>'script',$7,$8::jsonb,($3='Revisar' and $9<>'' and boceto_url=$9 and boceto_engines->>boceto_url is null) from prospects where id=any($1::int[]) and status<>'descartado'
+   and ($3<>'Revisar' or boceto_engines->>boceto_url='claude' or (boceto_engines->>boceto_url is null and $9=boceto_url and $9<>'')) and ($3='Guion' or ($3='Generar')=(boceto_url='')) order by array_position($1::int[],id)
+   on conflict do nothing returning ticket`,[ids.map(id=>intId(id)),user,a,user==="pancho"?"queued":"approval",user==="pancho"?"En cola":"Esperando aprobación de Pancho",previous,notes,choices,legacy]);
+  if(a==="Revisar" && !inserted.length)throw new HttpError(409,"Revisá la versión, la IA de origen y los trabajos activos.");
   return {count:inserted.length};
  }
  if(b.op==="approve"||b.op==="cancel"){
