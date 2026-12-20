@@ -48,6 +48,10 @@ function SketchDialog({ request, onClose, onGenerate }: {
   const replacing = pitch && !!request.p?.details?.script;
   const group = salesOffers(request.p?.category || "", request.p?.details?.type);
   const [atReset, setAtReset] = useState(false);
+  const regen = request.action === "Regenerar";
+  const [choosing, choose] = useState(regen);
+  const [reuse, setReuse] = useState<string[]>([]);
+  const prefix = regen && reuse.length ? "[Reutilizar: " + reuse.join(", ") + "]\n" : "";
   const [discount, setDiscount] = useState(false);
   const [amount, setAmount] = useState("150");
   const base = discount ? Number(amount) : 250;
@@ -61,11 +65,12 @@ function SketchDialog({ request, onClose, onGenerate }: {
   }, []);
   async function confirm(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (choosing) { choose(false); return; }
     if (sending || (pitch && !validBase)) return;
     const notes = String(new FormData(e.currentTarget).get("notes") ?? "").trim();
     setSending(true);
     setFailed(false);
-    if (await onGenerate(notes, pitch ? selected : undefined, atReset, pitch ? base : undefined)) onClose();
+    if (await onGenerate(prefix + notes, pitch ? selected : undefined, atReset, pitch ? base : undefined)) onClose();
     else {
       setSending(false);
       setFailed(true);
@@ -83,6 +88,20 @@ function SketchDialog({ request, onClose, onGenerate }: {
           </div>
           <button type="button" className="icon-btn" aria-label="Cerrar" disabled={sending} onClick={onClose}><CloseIcon /></button>
         </div>
+        {regen && choosing && <div className="pitch-choices">
+          <strong>¿Qué querés reutilizar?</strong>
+          <small>Marcá lo que quieras conservar. Sin selecciones, se investiga de cero con las instrucciones actuales.</small>
+          {["Internet","Instagram","Fotografías"].map(key => <label key={key}>
+            <input type="checkbox" checked={reuse.includes(key)} onChange={e=>setReuse(e.target.checked?[...reuse,key]:reuse.filter(k=>k!==key))}/>
+            {key === "Internet" ? "Internet · investigación y fuentes" : key === "Instagram" ? "Instagram · perfil y publicaciones" : "Fotografías · galería guardada"}
+          </label>)}
+          <small>Si falta material, se vuelve a buscar y se avisa en Trabajos. Las fotos nuevas de Instagram dependen de la consulta al perfil.</small>
+          <div className="row-gap"><button type="button" className="btn" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn primary" onClick={()=>choose(false)}>Continuar</button></div>
+        </div>}
+        <div style={{display:choosing?"none":"contents"}}>
+        {regen && <div className="row"><small>{reuse.length?"Reutilizar · "+reuse.join(", "):"Investigar de cero"}</small>
+          <button type="button" className="btn" disabled={sending} onClick={()=>choose(true)}>Cambiar</button></div>}
         <fieldset className="engine-choice" aria-label="Inteligencia artificial" disabled={sending}>
           <label>
             <input type="radio" name="engine" value="codex" defaultChecked />
@@ -123,13 +142,14 @@ function SketchDialog({ request, onClose, onGenerate }: {
         </div>}
         {review ? <small className="muted">No se registró qué IA creó esta versión. Elegí con cuál revisarla.</small> : <label>
           <span>{many ? "Aclaraciones para todos" : "Aclaraciones"} <span className="muted">(opcional)</span></span>
-          <textarea name="notes" rows={pitch ? 2 : 4} maxLength={request.action === "Regenerar" ? 30000 : 2000} readOnly={sending}
+          <textarea name="notes" rows={pitch ? 2 : 4} maxLength={regen ? 30000-prefix.length : 2000} readOnly={sending}
             placeholder={pitch ? "¿Qué más querés destacar en la visita?" : "Por ejemplo, destacá la terraza y usá tonos cálidos."} />
         </label>}
         {failed && <p role="alert">No se pudo confirmar el pedido. Revisá Trabajos antes de reintentar.</p>}
         <div className="row-gap">
           <button type="button" className="btn" disabled={sending} onClick={onClose}>Cancelar</button>
           <button type="submit" className="btn primary" disabled={sending}>{sending ? "Enviando…" : atReset ? "Agregar a la cola de 5 h" : title}</button>
+        </div>
         </div>
       </form>
     </dialog>
