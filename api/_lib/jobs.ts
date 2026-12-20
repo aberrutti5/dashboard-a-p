@@ -1,3 +1,4 @@
+import {driveGet} from "./google.js";
 import {createHash,randomUUID} from "node:crypto";
 import type {VercelRequest,VercelResponse} from "@vercel/node";
 import {bearer,requireMember,usesInitialPassword} from "./auth.js";
@@ -60,6 +61,23 @@ async function machine(b:Record<string,unknown>){
  }
  const key=[intId(b.ticket),str(b.lease,64,"Ejecución")];
  const owns="ticket=$1 and lease=$2 and state='running'";
+ if(b.op==="context"){
+  const [job]=await query(`select action from studio_jobs where ${owns}`,key);
+  if(!job)throw new HttpError(409,"Ejecución inactiva");
+  const modules:Record<string,string>={Generar:"BOCETOS",Regenerar:"BOCETOS",Revisar:"REVISION",Guion:"VENTAS",Ruta:"PROSPECCION"};
+  const name=modules[String(job.action)];
+  if(typeof name!=="string")throw new HttpError(400,"Acción sin contexto");
+  const params=new URLSearchParams({
+   q:"'1LTEOhLEE_Ju78jINkPxXWW6dcyaQ-_JA' in parents and trashed = false and name = '"+name+".md'",
+   fields:"files(id)",orderBy:"modifiedTime desc",pageSize:"1"
+  });
+  const list=await driveGet("files?"+params) as {files:{id:string}[]};
+  const id=list.files[0]?.id;
+  if(!id)throw new HttpError(404,"Falta el módulo de Drive");
+  const doc=await driveGet("files/"+id+"?alt=media","text") as string;
+  if(!doc.startsWith("# "+name)||doc.length>50000)throw new HttpError(409,"Revisá el módulo de Drive");
+  return {doc};
+ }
  if(b.op==="beat"||b.op==="lock"){
   const [row]=await query(`with pulse as (update studio_machine set seen=now(),active=true where id=1)
    update studio_jobs set stage=$3,beat=now(),locked=locked or $4::boolean where ${owns} returning ticket`,
