@@ -40,6 +40,34 @@ async function enqueueRoute(user:string,input:Awaited<ReturnType<typeof routeInp
  return {...row,count:1};
 }
 
+// Only structured, public-facing facts may leave the runner. Never persist raw CLI events.
+export function safeTrace(rows:unknown){
+ if(!Array.isArray(rows)||rows.length>350)throw new HttpError(400,"Eventos inválidos")
+ const clean=(s:unknown,n:number)=>typeof s==="string"?s.replace(/https?:\/\/\S+|\b(?:bearer|token|key|password|secret|authorization|cookie)\s*[:= ]+\S+|[\w.+-]+@[\w.-]+|[\w-]{36,}/gi,"[…]").replace(/[\u0000-\u0008]/g,"").slice(0,n):""
+ const link=(s:unknown)=>{
+  try{
+   const u=new URL(String(s))
+   if(u.protocol!=="https:"||u.port||u.username||u.password||!/[.][a-z]{2,}$/i.test(u.hostname)||/localhost|\.local$|\.internal$/.test(u.hostname)||/token|auth|secret|[\w-]{36,}/i.test(u.pathname))return ""
+   return (u.origin+u.pathname).slice(0,800)
+  }catch{return ""}
+ }
+ const photo=(x:unknown)=>typeof x==="string"&&/^\d{1,6}\.jpg$/.test(x)
+ return rows.flatMap(x=>{
+  if(!x||!Number.isSafeInteger(x.at)||x.at<=0||x.at>Date.now()+300000||
+    !["prep","web","ig","photos","design","checks","fix","publish","system"].includes(x.step)||
+    !["start","done","info","warn","error","skip"].includes(x.status))return []
+  const v:Record<string,unknown>={at:x.at,step:x.step,status:x.status,text:clean(x.text,210)}
+  for(const k of ["before","after","posts","input","output","cached","searches","frames","boards","issues"])
+    if(Number.isSafeInteger(x[k])&&x[k]>=0)v[k]=x[k]
+  for(const k of ["model","effort","query","summary"])if(x[k])v[k]=clean(x[k],k==="summary"?8500:220)
+  for(const k of ["originals","instagram","used","delivered","available"])if(Array.isArray(x[k]))v[k]=x[k].filter(photo).slice(0,300)
+  if(x.step==="photos"&&Array.isArray(x.previews))v.previews=x.previews.slice(0,12).flatMap((p:Record<string,unknown>)=>p&&photo(p.name)&&typeof p.jpeg==="string"&&p.jpeg.length<19000&&/^\/9j\/[a-zA-Z0-9+/=]+$/.test(p.jpeg)?[{name:p.name,jpeg:p.jpeg}]:[])
+  if(photo(x.photo))v.photo=x.photo
+  if(x.source)v.source=link(x.source)
+  if(Array.isArray(x.sources))v.sources=x.sources.map(link).filter(Boolean).slice(0,20)
+  return [v]
+ })
+}
 async function machine(b:Record<string,unknown>,pc:string){
  if(b.op==="poll"){
   if(b.protocol!==2)throw new HttpError(426,"Actualizá el ejecutor");
@@ -48,7 +76,7 @@ async function machine(b:Record<string,unknown>,pc:string){
   await query(`update studio_jobs j set state='error',finished=now(),stage='La versión cambió o requiere otra IA'
     where j.action='Revisar' and j.state='queued' and not exists
       (select 1 from prospects p where p.id=j.prospect and p.boceto_url=j.original_url and (p.boceto_engines->>p.boceto_url='claude' or (j.legacy_review and p.boceto_engines->>p.boceto_url is null)))`);
-  // Para Generar, route_input guarda la programación y el reinicio ya consumido.
+  // Para Generar y Regenerar, route_input guarda la programación y el reinicio ya consumido.
   let reset=typeof b.fullReset==="number" && Number.isSafeInteger(b.fullReset) && b.fullReset>0 && b.fullReset<=Date.now()/1000 ? b.fullReset : null;
   if(typeof b.next==="number" && Number.isSafeInteger(b.next) && b.next>Date.now()/1000 && b.next<Date.now()/1000+18100){
     await query("update studio_devices set next_reset=$2 where id=$1",[pc,b.next]);
@@ -60,14 +88,14 @@ async function machine(b:Record<string,unknown>,pc:string){
   const [row]=await query(`with candidate as (
     select ticket from studio_jobs where state='queued'
     and ($6='tower' or not exists(select 1 from studio_devices where id='tower' and seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end))
-    and (action<>'Generar' or route_input->>'schedule' is distinct from 'reset' or (
+    and (action not in ('Generar','Regenerar') or route_input->>'schedule' is distinct from 'reset' or (
       $5::bigint is not null and created<=to_timestamp($5::bigint)
-      and not exists(select 1 from studio_jobs used where used.action='Generar' and used.route_input->>'consumed'=($5::bigint)::text)
+      and not exists(select 1 from studio_jobs used where used.action in ('Generar','Regenerar') and used.route_input->>'consumed'=($5::bigint)::text)
     )) and (action<>'Ruta' or $4::boolean) and (action<>'Revisar' or exists(select 1 from prospects p where p.id=studio_jobs.prospect and p.boceto_url=studio_jobs.original_url and (p.boceto_engines->>p.boceto_url='claude' or (studio_jobs.legacy_review and p.boceto_engines->>p.boceto_url is null)))) and (notes='' or $2::boolean) and (pitch_offers is null or $3::boolean) and not exists(select 1 from studio_jobs where state='running')
-    order by (action='Generar' and route_input->>'schedule'='reset') desc nulls last, ticket limit 1 for update skip locked
+    order by (action in ('Generar','Regenerar') and route_input->>'schedule'='reset') desc nulls last, ticket limit 1 for update skip locked
   ), claim as (
     update studio_jobs j set state='running',stage='Preparando ficha',lease=$1,beat=now(),
-      route_input=case when j.action='Generar' and j.route_input->>'schedule'='reset'
+      route_input=case when j.action in ('Generar','Regenerar') and j.route_input->>'schedule'='reset'
         then j.route_input || jsonb_build_object('consumed',$5::bigint) else j.route_input end
     from candidate c where j.ticket=c.ticket and j.state='queued' returning j.*
   ), pulse as (
@@ -77,6 +105,13 @@ async function machine(b:Record<string,unknown>,pc:string){
  }
  const key=[intId(b.ticket),str(b.lease,64,"Ejecución")];
  const owns="ticket=$1 and lease=$2 and state='running'";
+ if(b.op==="trace"){
+  const events=JSON.stringify(safeTrace(b.events))
+  if(events.length>1600000)throw new HttpError(400,"Registro demasiado extenso")
+  await query(`update studio_jobs set route_result=coalesce(route_result,'{}'::jsonb)||jsonb_build_object('events',$3::jsonb,'received',now())
+    where ${owns} and action in ('Generar','Regenerar') and jsonb_array_length(coalesce(route_result->'events','[]'::jsonb))<=jsonb_array_length($3::jsonb)`,[...key,events])
+  return {ok:true}
+ }
  if(b.op==="context"){
   const [job]=await query(`select action from studio_jobs where ${owns}`,key);
   if(!job)throw new HttpError(409,"Ejecución inactiva");
@@ -138,7 +173,7 @@ async function machine(b:Record<string,unknown>,pc:string){
  const [result]=await query(`with job as (select * from studio_jobs where ${owns} and action=$3 for update),
  saved as (update prospects p set ${set},updated_at=now() from job j where p.id=j.prospect and p.status<>'descartado'
   and p.boceto_url=j.original_url and (j.action<>'Revisar' or (p.boceto_engines->>p.boceto_url='claude' or (j.legacy_review and p.boceto_engines->>p.boceto_url is null))) and (j.action<>'Guion' or (p.details->>'script') is not distinct from j.original_script) returning p.id)
- update studio_jobs set state='done',stage='Listo',finished=now() where ticket=$1 and exists(select 1 from saved) returning ticket`,
+ update studio_jobs set state='done',stage='Listo',finished=now(),route_result=case when action in ('Generar','Regenerar') then coalesce(route_result,'{}'::jsonb)||jsonb_build_object('url',$4::text) else route_result end where ticket=$1 and exists(select 1 from saved) returning ticket`,
  [...key,action,value,...(action==="Generar"?[str(b.message,5000,"Borrador")]:[])]);
  if(!result)throw new HttpError(409,"La ficha cambió o se canceló el trabajo");
  return {ok:true};
@@ -161,6 +196,20 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
    await query("insert into studio_devices(id,digest) values('laptop',$1) on conflict(id) do update set digest=excluded.digest,seen=null,active=false,next_reset=null",[b.code]);
   }
   return {};
+ }
+ if(b.op==="monitor"){
+  const [entry]=await query(`select ticket,prospect,route_result as report,beat,state,finished from studio_jobs
+   where ticket=$1 and action in ('Generar','Regenerar')`,[intId(b.ticket)])
+  if(!entry)throw new HttpError(404,"Boceto no encontrado")
+  return entry
+ }
+ if(b.op==="rating"){
+  const stars=intId(b.stars)
+  if(stars<1||stars>5)throw new HttpError(400,"Valoración inválida")
+  const saved=await query(`update studio_jobs set route_result=coalesce(route_result,'{}'::jsonb)||jsonb_build_object('rating',jsonb_build_object('stars',$2::int,'comment',$3::text,'by',$4::text))
+    where ticket=$1 and state='done' and action in ('Generar','Regenerar') returning ticket`,[intId(b.ticket),stars,str(b.comment,1000,"Comentario"),user])
+  if(!saved.length)throw new HttpError(409,"Solo se pueden valorar versiones completadas")
+  return {ok:true}
  }
  if(b.op==="route")return enqueueRoute(user,await routeInput(b),null);
  if(b.op==="routeResult"){
@@ -200,7 +249,7 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
   }
   if(pitchBase!=null && (a!=="Guion" || offers==null || typeof pitchBase!=="number" || !Number.isInteger(pitchBase) || pitchBase<1 || pitchBase>250))
     throw new HttpError(400,"Precio de guion inválido");
-  const scheduled=a==="Generar" && atReset;
+  const scheduled=(a==="Generar" || a==="Regenerar") && atReset;
   const inserted=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,original_url,original_script,notes,pitch_offers,legacy_review,route_input)
    select id,name,$2,$3,$4,$5,$6,boceto_url,details->>'script',$7,$8::jsonb,($3='Revisar' and $9<>'' and boceto_url=$9 and boceto_engines->>boceto_url is null),$10::jsonb from prospects where id=any($1::int[]) and status<>'descartado'
    and ($3<>'Revisar' or boceto_engines->>boceto_url='claude' or (boceto_engines->>boceto_url is null and $9=boceto_url and $9<>'')) and ($3='Guion' or ($3='Generar')=(boceto_url='')) order by array_position($1::int[],id)
@@ -211,7 +260,7 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  if(b.op==="approve"||b.op==="cancel"){
   const approve=b.op==="approve";
   if(approve&&user!=="pancho")throw new HttpError(403,"Solo Pancho puede aprobar");
-  const changed=await query(`update studio_jobs set ${approve?"state='queued',stage=case when action='Generar' and route_input->>'schedule'='reset' then $2 else 'En cola' end":"state='cancelled',stage='Cancelado',finished=now()"}
+  const changed=await query(`update studio_jobs set ${approve?"state='queued',stage=case when action in ('Generar','Regenerar') and route_input->>'schedule'='reset' then $2 else 'En cola' end":"state='cancelled',stage='Cancelado',finished=now()"}
    where ticket=$1 and ${approve?"state='approval'":"state in "+active+" and not locked and (requester=$2 or $2='pancho')"} returning ticket`,
    approve?[intId(b.ticket),waiting]:[intId(b.ticket),user]);
   if(!changed.length)throw new HttpError(409,"El trabajo cambió o está publicándose");
@@ -219,8 +268,10 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  }
  if(b.op!=="status")throw new HttpError(400,"Operación inválida");
  await query(expire);
- const devices=await query("select id,seen,active,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by seen desc nulls last");
- const rows=await query(`select ticket,prospect as id,name,action,(action='Generar' and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,state in ${active} as busy
+ const devices=await query("select id,seen,active,next_reset,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by seen desc nulls last");
+ const rows=await query(`select ticket,prospect as id,name,action,(action in ('Generar','Regenerar') and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,beat,
+ case when action in ('Generar','Regenerar') then route_result->>'url' end as published,
+ case when action in ('Generar','Regenerar') then route_result->'rating'->>'stars' end as stars,state in ${active} as busy
  from studio_jobs where state in ${active} or ticket<$1 order by (state in ${active}) desc,ticket desc limit 2100`,[b.before?intId(b.before):2147483647]);
  return {devices,active:devices.some(d=>d.active&&d.online),online:devices.some(d=>d.online),seen:devices[0]?.seen,jobs:rows};
 }
