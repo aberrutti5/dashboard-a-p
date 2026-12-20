@@ -200,6 +200,10 @@ create table if not exists products (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists studio_devices (
+ id text primary key, digest text unique, seen timestamptz, active boolean not null default false, next_reset bigint
+);
+insert into studio_devices(id) values ('tower') on conflict do nothing;
 create table if not exists studio_machine (
   id integer primary key check(id=1), seen timestamptz not null
 );

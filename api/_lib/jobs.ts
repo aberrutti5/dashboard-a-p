@@ -40,7 +40,7 @@ async function enqueueRoute(user:string,input:Awaited<ReturnType<typeof routeInp
  return {...row,count:1};
 }
 
-async function machine(b:Record<string,unknown>){
+async function machine(b:Record<string,unknown>,pc:string){
  if(b.op==="poll"){
   if(b.protocol!==2)throw new HttpError(426,"Actualizá el ejecutor");
   await query(expire);
@@ -49,9 +49,17 @@ async function machine(b:Record<string,unknown>){
     where j.action='Revisar' and j.state='queued' and not exists
       (select 1 from prospects p where p.id=j.prospect and p.boceto_url=j.original_url and (p.boceto_engines->>p.boceto_url='claude' or (j.legacy_review and p.boceto_engines->>p.boceto_url is null)))`);
   // Para Generar, route_input guarda la programación y el reinicio ya consumido.
-  const reset=typeof b.fullReset==="number" && Number.isSafeInteger(b.fullReset) && b.fullReset>0 && b.fullReset<=Date.now()/1000 ? b.fullReset : null;
+  let reset=typeof b.fullReset==="number" && Number.isSafeInteger(b.fullReset) && b.fullReset>0 && b.fullReset<=Date.now()/1000 ? b.fullReset : null;
+  if(typeof b.next==="number" && Number.isSafeInteger(b.next) && b.next>Date.now()/1000 && b.next<Date.now()/1000+18100){
+    await query("update studio_devices set next_reset=$2 where id=$1",[pc,b.next]);
+  }
+  if(b.full===true){
+    const [last]=await query("select max(next_reset) as epoch from studio_devices");
+    if(last?.epoch)reset=Number(last.epoch)<=Date.now()/1000?Number(last.epoch):null;
+  }
   const [row]=await query(`with candidate as (
     select ticket from studio_jobs where state='queued'
+    and ($6='tower' or not exists(select 1 from studio_devices where id='tower' and seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end))
     and (action<>'Generar' or route_input->>'schedule' is distinct from 'reset' or (
       $5::bigint is not null and created<=to_timestamp($5::bigint)
       and not exists(select 1 from studio_jobs used where used.action='Generar' and used.route_input->>'consumed'=($5::bigint)::text)
@@ -63,9 +71,8 @@ async function machine(b:Record<string,unknown>){
         then j.route_input || jsonb_build_object('consumed',$5::bigint) else j.route_input end
     from candidate c where j.ticket=c.ticket and j.state='queued' returning j.*
   ), pulse as (
-    insert into studio_machine(id,seen,active) values(1,now(),exists(select 1 from claim) or exists(select 1 from studio_jobs where state='running'))
-    on conflict(id) do update set seen=now(), active=excluded.active returning active
-  ) select ticket,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true,reset]);
+    update studio_devices set seen=now(), active=exists(select 1 from claim) where id=$6 returning active
+  ) select ticket,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true,reset,pc]);
   return {job:row?.ticket?row:null,retry:!!row?.active&&!row?.ticket};
  }
  const key=[intId(b.ticket),str(b.lease,64,"Ejecución")];
@@ -88,9 +95,9 @@ async function machine(b:Record<string,unknown>){
   return {doc};
  }
  if(b.op==="beat"||b.op==="lock"){
-  const [row]=await query(`with pulse as (update studio_machine set seen=now(),active=true where id=1)
+  const [row]=await query(`with pulse as (update studio_devices set seen=now(),active=true where id=$5)
    update studio_jobs set stage=$3,beat=now(),locked=locked or $4::boolean where ${owns} returning ticket`,
-   [...key,str(b.stage,150,"Etapa"),b.op==="lock"]);
+   [...key,str(b.stage,150,"Etapa"),b.op==="lock",pc]);
   return {active:!!row};
  }
  if(b.op==="read"){
@@ -137,10 +144,20 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  res.setHeader("Cache-Control","no-store");
  const b=body(req);
  const token=bearer(req)??"";
- if(createHash("sha256").update(token).digest("hex")===device)return machine(b);
+ const digest=createHash("sha256").update(token).digest("hex");
+ if(digest===device)return machine(b,"tower");
+ if(token.length===44 && !token.startsWith("s_") && (await query("select id from studio_devices where id='laptop' and digest=$1",[digest])).length)return machine(b,"laptop");
  const {id:user}=await requireMember(req);
  if(!token.startsWith("s_")||!["pancho","agustin"].includes(user))throw new HttpError(403,"Sesión no autorizada");
  if(b.op!=="status" && await usesInitialPassword(user))throw new HttpError(403,"Cambiá la contraseña inicial en Ajustes para solicitar trabajos.");
+ if(b.op==="laptop" && user==="pancho"){
+  if(b.remove===true)await query("delete from studio_devices where id='laptop'");
+  else {
+   if(typeof b.code!=="string"||!/^[a-f0-9]{64}$/.test(b.code))throw new HttpError(400,"Código de laptop inválido");
+   await query("insert into studio_devices(id,digest) values('laptop',$1) on conflict(id) do update set digest=excluded.digest,seen=null,active=false,next_reset=null",[b.code]);
+  }
+  return {};
+ }
  if(b.op==="route")return enqueueRoute(user,await routeInput(b),null);
  if(b.op==="routeResult"){
   const [row]=await query(`select ticket,state,stage,route_input - 'shops' - 'history' - 'minutes' as config,route_result as advice
@@ -194,8 +211,8 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  }
  if(b.op!=="status")throw new HttpError(400,"Operación inválida");
  await query(expire);
- const [pc]=await query("select seen>now()-case when active then interval '35 seconds' else interval '11 minutes' end as online,seen,active from studio_machine where id=1");
+ const devices=await query("select id,seen,active,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by seen desc nulls last");
  const rows=await query(`select ticket,prospect as id,name,action,(action='Generar' and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,state in ${active} as busy
  from studio_jobs where state in ${active} or ticket<$1 order by (state in ${active}) desc,ticket desc limit 2100`,[b.before?intId(b.before):2147483647]);
- return {active:pc?.active??false,online:pc?.online??false,seen:pc?.seen,jobs:rows};
+ return {devices,active:devices.some(d=>d.active&&d.online),online:devices.some(d=>d.online),seen:devices[0]?.seen,jobs:rows};
 }
