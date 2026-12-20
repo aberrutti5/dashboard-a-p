@@ -93,9 +93,9 @@ function SketchDialog({ request, onClose, onGenerate }: {
             Claude Code
           </label>
         </fieldset>
-        {request.action === "Generar" && <div className="pitch-choices">
+        {(request.action === "Generar" || request.action === "Regenerar") && <div className="pitch-choices">
           <label><input type="checkbox" checked={atReset} disabled={sending} onChange={e => setAtReset(e.target.checked)} /> Esperar al 100 % de Codex</label>
-          <small>Se genera un solo boceto de la cola por cada reinicio del límite de 5 horas, en orden de pedido.</small>
+          <small>Generar y regenerar comparten la cola. Se procesa un pedido por cada reinicio de 5 horas, en orden de llegada.</small>
         </div>}
         {pitch && <div className="pitch-choices">
           <strong>Web base · USD 250</strong>
