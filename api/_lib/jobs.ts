@@ -123,8 +123,12 @@ async function machine(b:Record<string,unknown>,pc:string){
   return {ok:true};
  }
  const action=oneOf(b.action,actions,"Acción");
- const value=str(b.value,action==="Guion"?15000:action==="Revisar"?30000:500,"Resultado");
+ let value=str(b.value,action==="Guion"?15000:action==="Revisar"?30000:500,"Resultado");
  if(!value)throw new HttpError(400,"Falta resultado");
+ if(action==="Guion"){
+  const [job]=await query<{base:number|null,qr:boolean}>(`select (route_input->>'pitchBase')::int as base,pitch_offers ? 'Menú con código QR' as qr from studio_jobs where ${owns} and action='Guion'`,key);
+  if(job?.base!=null) value=applyPitchPrice(value,job.base,job.qr);
+ }
  const page=action==="Generar"||action==="Regenerar";
  if(page&&!/^https:\/\/boceto-1d6\.pages\.dev\/[a-z0-9-]+\/(opcion-\d+\/)?$/.test(value))throw new HttpError(400,"Link inválido");
  const set=action==="Guion"?"offers=coalesce(j.pitch_offers,p.offers),details=jsonb_set(p.details,'{script}',to_jsonb($4::text))":
@@ -167,6 +171,7 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  }
  if(b.op==="enqueue"||b.op==="retry"){
   let atReset=b.atReset===true;
+  let pitchBase=b.pitchBase;
   let ids=b.ids,action=b.action,rawNotes=b.notes,offers=b.offers;
   let legacy=str(b.legacyUrl,500,"Versión");
   let previous:number|null=null;
@@ -178,6 +183,7 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
       if(old.requester!==user)throw new HttpError(403,"Solo puede reintentar quien pidió la ruta");
       return enqueueRoute(user,await routeInput(old.route_input as Record<string,unknown>),previous);
     }
+    pitchBase=(old.route_input as {pitchBase?:number}|null)?.pitchBase;
     atReset=(old.route_input as {schedule?:string}|null)?.schedule==="reset";
     legacy=old.legacy_review?String(old.original_url):''; ids=[old.prospect]; action=old.action; rawNotes=old.notes; offers=old.pitch_offers;
   }
@@ -192,11 +198,13 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
     if(items.some(o=>!o || /[^\p{L} ,.-]/u.test(o)))throw new HttpError(400,"Oferta inválida");
     choices=JSON.stringify([...new Set(items)]);
   }
+  if(pitchBase!=null && (a!=="Guion" || offers==null || typeof pitchBase!=="number" || !Number.isInteger(pitchBase) || pitchBase<1 || pitchBase>250))
+    throw new HttpError(400,"Precio de guion inválido");
   const scheduled=a==="Generar" && atReset;
   const inserted=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,original_url,original_script,notes,pitch_offers,legacy_review,route_input)
    select id,name,$2,$3,$4,$5,$6,boceto_url,details->>'script',$7,$8::jsonb,($3='Revisar' and $9<>'' and boceto_url=$9 and boceto_engines->>boceto_url is null),$10::jsonb from prospects where id=any($1::int[]) and status<>'descartado'
    and ($3<>'Revisar' or boceto_engines->>boceto_url='claude' or (boceto_engines->>boceto_url is null and $9=boceto_url and $9<>'')) and ($3='Guion' or ($3='Generar')=(boceto_url='')) order by array_position($1::int[],id)
-   on conflict do nothing returning ticket`,[ids.map(id=>intId(id)),user,a,user==="pancho"?"queued":"approval",user==="pancho"?(scheduled?waiting:"En cola"):"Esperando aprobación de Pancho"+(scheduled?" · Cola de 5 h":""),previous,notes,choices,legacy,scheduled?JSON.stringify({schedule:"reset"}):null]);
+   on conflict do nothing returning ticket`,[ids.map(id=>intId(id)),user,a,user==="pancho"?"queued":"approval",user==="pancho"?(scheduled?waiting:"En cola"):"Esperando aprobación de Pancho"+(scheduled?" · Cola de 5 h":""),previous,notes,choices,legacy,scheduled?JSON.stringify({schedule:"reset"}):pitchBase!=null?JSON.stringify({pitchBase}):null]);
   if(a==="Revisar" && !inserted.length)throw new HttpError(409,"Revisá la versión, la IA de origen y los trabajos activos.");
   return {count:inserted.length};
  }
@@ -212,7 +220,17 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  if(b.op!=="status")throw new HttpError(400,"Operación inválida");
  await query(expire);
  const devices=await query("select id,seen,active,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by seen desc nulls last");
- const rows=await query(`select ticket,prospect as id,name,action,(action='Generar' and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,state in ${active} as busy
+ const rows=await query(`select ticket,prospect as id,name,action,(action='Generar' and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,state in ${active} as busy
  from studio_jobs where state in ${active} or ticket<$1 order by (state in ${active}) desc,ticket desc limit 2100`,[b.before?intId(b.before):2147483647]);
  return {devices,active:devices.some(d=>d.active&&d.online),online:devices.some(d=>d.online),seen:devices[0]?.seen,jobs:rows};
+}
+
+function applyPitchPrice(script:string,base:number,qr:boolean){
+ const section=/^Para una web como esta, el precio base [^\r\n]*/m;
+ const menu=/Si quieren sumar una carta con código QR, serían 30 dólares más\. En ese caso, la web les quedaría en \d+ dólares\./;
+ if(!section.test(script) || qr!==menu.test(script)) throw new HttpError(409,"Revisá la plantilla de precios del guion");
+ const percent=((250-base)*0.4).toLocaleString("es-UY",{maximumFractionDigits:1});
+ const offer=base<250 ? ` Como estamos ampliando nuestro portfolio con negocios de la zona, les ofrecemos un ${percent}% de descuento sobre la base. Les queda en ${base} dólares.` : "";
+ return script.replace(section,`La página web base cuesta 250 dólares.${offer} Es un pago único, sin mensualidad.`)
+  .replace(menu,`El menú con código QR es opcional y se cobra aparte. Son 30 dólares más, así que la web con el menú les quedaría en ${base+30} dólares.`);
 }
