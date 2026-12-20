@@ -1,3 +1,4 @@
+import { FORM_URL } from "../config";
 import { Loading } from "../components/Loading";
 import { useState } from "react";
 import { useMe } from "../App";
@@ -37,6 +38,10 @@ export default function Leads() {
         <button className="btn" onClick={() => void leads.reload()}>Actualizar</button>
       </header>
 
+      {FORM_URL && <div className="row-gap">
+        <a href={FORM_URL} target="_blank" rel="noreferrer">Abrir cotizador ↗</a>
+        <button className="link" onClick={() => navigator.clipboard.writeText(FORM_URL)}>Copiar enlace del formulario</button>
+      </div>}
       <div className="segmented wrap" role="group" aria-label="Estado">
         <button className={status === "all" ? "on" : ""} onClick={() => setStatus("all")}>Todas <span className="count">{leads.data?.length ?? 0}</span></button>
         {LEAD_STATUS.map((s) => (

@@ -3,8 +3,7 @@ import { Loading } from "../components/Loading";
 import { byOrder, Priority } from "../components/Priority";
 import ContextFeed from "../components/ContextFeed";
 import DriveError from "../components/DriveError";
-import { GoalItem } from "../components/GoalItem";
-import { GoalPanel, useGoalActions } from "./Goals";
+import { GoalList } from "./Goals";
 import { Link } from "react-router-dom";
 import { useMe } from "../App";
 import { useResource } from "../api";
@@ -12,16 +11,13 @@ import { DRIVE, LINKS, folderUrl } from "../config";
 import { useContexts } from "../contexts";
 import { useAsync, useDrive, type DriveFile } from "../drive";
 import { ago, shortDate } from "../format";
-import { BOTH, isFor, personName, type Goal, type Project, type Task } from "../types";
+import { BOTH, isFor, personName, type Project, type Task } from "../types";
 
 export default function Home() {
   const { me } = useMe();
   const tasks = useResource<Task[]>("tasks");
   const [category, setCategory] = useState("all");
   const projects = useResource<Project[]>("projects");
-  const goals = useResource<Goal[]>("goals");
-  const ga = useGoalActions(goals);
-  const activeGoals = (goals.data ?? []).filter((g) => g.status === "activo");
 
   const mine = (tasks.data ?? []).filter((t) => isFor(t.assignee, me.id) && t.status !== "hecha");
   const unassigned = (tasks.data ?? []).filter((t) => !t.assignee && t.status !== "hecha");
@@ -41,22 +37,7 @@ export default function Home() {
         <span className="wordmark">onda estudio</span>
       </header>
 
-      <section className="card">
-        <div className="card-head">
-          <h2>Objetivos</h2>
-          <span className="row-gap">
-            <Link to="/objetivos">Ver todos</Link>
-            <button className="btn small-btn" onClick={() => ga.setPanel("new")} aria-label="Nuevo objetivo">+</button>
-          </span>
-        </div>
-        {goals.loading && !goals.data && <Loading />}
-        {(ga.error || goals.error) && <p className="alert">{ga.error || goals.error}</p>}
-        {goals.data && !activeGoals.length && <p className="muted">No hay objetivos en curso. Agregá uno con +.</p>}
-        <div className="goals">
-          {activeGoals.map((g) => <GoalItem key={g.id} goal={g} onDelete={() => ga.remove(g.id)} onAdd={(n) => ga.step(g, n)} onOpen={() => ga.setPanel(g)} />)}
-        </div>
-        <GoalPanel state={ga.panel} onClose={() => ga.setPanel(null)} onSubmit={ga.submit} onDelete={ga.remove} />
-      </section>
+      <GoalList projects={projects.data ?? []} compact />
 
       <section className="card">
         <div className="card-head">

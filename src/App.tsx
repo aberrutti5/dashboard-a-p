@@ -71,13 +71,15 @@ function Shell() {
               <small>Agustín y Pancho</small>
             </div>
           </div>
-          <nav>
-            <NavLink to="/" end>Inicio</NavLink>
-            <NavLink to="/objetivos">Objetivos</NavLink>
-            <NavLink to="/tareas">Tareas</NavLink>
-            <NavLink to="/proyectos">Proyectos</NavLink>
-            <NavLink to="/ajustes">Ajustes</NavLink>
-          </nav>
+          <ProjectNav>
+            <nav>
+              <NavLink to="/" end>Inicio</NavLink>
+              <NavLink to="/objetivos">Objetivos</NavLink>
+              <NavLink to="/tareas">Tareas</NavLink>
+              <NavLink to="/proyectos">Proyectos</NavLink>
+              <NavLink to="/ajustes">Ajustes</NavLink>
+            </nav>
+          </ProjectNav>
           <div className="sidebar-foot">
             {DEMO && <span className="pill warn">Modo demo</span>}
             <span>{personName(me.data.me.id)}</span>
@@ -92,10 +94,10 @@ function Shell() {
             </div>
           )}
           <JobProvider user={me.data.me.id}>
-          <ProjectNav />
           <Routes>
             <Route path="/proyectos" element={<Projects />} />
-            <Route path="/proyectos/:slug" element={<Projects />} />
+            <Route path="/proyectos/:slug" element={<Navigate to="tareas" replace />} />
+            <Route path="/proyectos/:slug/objetivos" element={<Goals key="project" />} />
             <Route path="/proyectos/:slug/tareas" element={<Tasks key="project" />} />
             <Route path="/" element={<Home />} />
             <Route path="/objetivos" element={<Goals />} />

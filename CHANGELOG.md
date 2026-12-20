@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.35 — 20/12/2026
+
+- Menú lateral por proyecto, objetivos filtrables en Inicio y Objetivos, grilla de tres columnas y alta de proyectos desde Proyectos. El enlace al cotizador pasa a Respuestas del form.
+
 ## 1.34 — 20/12/2026
 
 - Proyectos reúne Páginas web y Juegos Roblox. Inicio y Tareas permiten filtrar por proyecto, incluidas las archivadas en el tablero. Papelera con confirmación en cada objetivo.

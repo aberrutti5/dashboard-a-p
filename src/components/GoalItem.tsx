@@ -26,7 +26,7 @@ export function dueText(due: string | null): { text: string; tone: "" | "warn" |
  * Un objetivo con su barra de avance. Si se carga a mano y tiene número, trae − y + para sumar.
  * Se usa en Inicio y en la página Objetivos.
  */
-export function GoalItem({ goal, onAdd, onOpen, onDelete }: { goal: Goal; onDelete: () => void; onAdd?: (n: 1 | -1) => void; onOpen?: () => void }) {
+export function GoalItem({ goal, projectLabel, onAdd, onOpen, onDelete }: { goal: Goal; projectLabel?: string; onDelete: () => void; onAdd?: (n: 1 | -1) => void; onOpen?: () => void }) {
   const { current, target } = goal;
   const pct = target ? Math.min(100, Math.round((current / target) * 100)) : goal.status === "cumplido" ? 100 : 0;
   const reached = target !== null && current >= target;
@@ -51,6 +51,7 @@ export function GoalItem({ goal, onAdd, onOpen, onDelete }: { goal: Goal; onDele
         </div>
       )}
       <div className="goal-meta">
+        {projectLabel && <span className="pill">{projectLabel}</span>}
         {target !== null && <strong className="goal-count">{current} de {target}</strong>}
         {goal.metric === "contactados" && <span className="pill" title="Cuenta los negocios marcados como contactados en Prospectos entre las dos fechas">Se cuenta solo</span>}
         {closed ? (
