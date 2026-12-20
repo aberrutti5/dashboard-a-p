@@ -26,7 +26,7 @@ export function dueText(due: string | null): { text: string; tone: "" | "warn" |
  * Un objetivo con su barra de avance. Si se carga a mano y tiene número, trae − y + para sumar.
  * Se usa en Inicio y en la página Objetivos.
  */
-export function GoalItem({ goal, onAdd, onOpen }: { goal: Goal; onAdd?: (n: 1 | -1) => void; onOpen?: () => void }) {
+export function GoalItem({ goal, onAdd, onOpen, onDelete }: { goal: Goal; onDelete: () => void; onAdd?: (n: 1 | -1) => void; onOpen?: () => void }) {
   const { current, target } = goal;
   const pct = target ? Math.min(100, Math.round((current / target) * 100)) : goal.status === "cumplido" ? 100 : 0;
   const reached = target !== null && current >= target;
@@ -39,6 +39,11 @@ export function GoalItem({ goal, onAdd, onOpen }: { goal: Goal; onAdd?: (n: 1 | 
       <div className="goal-top">
         <Title className="goal-title" {...(onOpen ? { onClick: onOpen, type: "button" as const } : {})}>{goal.title}</Title>
         {goal.assignee && <span className={`avatar ${goal.assignee}`}>{personName(goal.assignee)}</span>}
+        <button type="button" className="goal-trash" aria-label={`Eliminar objetivo: ${goal.title}`} title="Eliminar objetivo" onClick={onDelete}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+          </svg>
+        </button>
       </div>
       {target !== null && (
         <div className="goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={target} aria-valuenow={current} aria-label={`${current} de ${target}`}>

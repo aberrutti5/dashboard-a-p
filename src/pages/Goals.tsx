@@ -47,9 +47,11 @@ export function useGoalActions(goals: Goals) {
       }
     },
     async remove(id: number) {
-      if (!confirm("¿Borrar este objetivo? No se puede deshacer.")) return;
+      const title = goals.data?.find((g) => g.id === id)?.title;
+      if (!confirm(`¿Eliminar «${title ?? "este objetivo"}»? No se puede deshacer.`)) return;
       try {
         await api(`goals?id=${id}`, { method: "DELETE" });
+        setError(null);
         goals.setData((list) => list?.filter((g) => g.id !== id) ?? null);
         setPanel(null);
       } catch (e) {
@@ -79,7 +81,7 @@ export default function Goals() {
       {goals.data && !active.length && <p className="muted">No hay objetivos en curso.</p>}
 
       <div className="goals">
-        {active.map((g) => <GoalItem key={g.id} goal={g} onAdd={(n) => a.step(g, n)} onOpen={() => a.setPanel(g)} />)}
+        {active.map((g) => <GoalItem key={g.id} goal={g} onDelete={() => a.remove(g.id)} onAdd={(n) => a.step(g, n)} onOpen={() => a.setPanel(g)} />)}
       </div>
 
       {closed.length > 0 && (
@@ -89,7 +91,7 @@ export default function Goals() {
           </button>
           {showClosed && (
             <div className="goals">
-              {closed.map((g) => <GoalItem key={g.id} goal={g} onOpen={() => a.setPanel(g)} />)}
+              {closed.map((g) => <GoalItem key={g.id} goal={g} onDelete={() => a.remove(g.id)} onOpen={() => a.setPanel(g)} />)}
             </div>
           )}
         </>

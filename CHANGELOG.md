@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.34 — 20/12/2026
+
+- Proyectos reúne Páginas web y Juegos Roblox. Inicio y Tareas permiten filtrar por proyecto, incluidas las archivadas en el tablero. Papelera con confirmación en cada objetivo.
+
 ## 1.33 — 19/12/2026
 
 - Prospectos permite planificar rutas con Codex por defecto, recuperar recomendaciones desde Mis rutas y recalcular localmente con un toque sin volver a consultar a la IA. Incluye mapa, modo visita y registro en el navegador.

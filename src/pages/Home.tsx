@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Loading } from "../components/Loading";
 import { byOrder, Priority } from "../components/Priority";
 import ContextFeed from "../components/ContextFeed";
@@ -7,27 +8,26 @@ import { GoalPanel, useGoalActions } from "./Goals";
 import { Link } from "react-router-dom";
 import { useMe } from "../App";
 import { useResource } from "../api";
-import { DRIVE, FORM_URL, LINKS, folderUrl } from "../config";
+import { DRIVE, LINKS, folderUrl } from "../config";
 import { useContexts } from "../contexts";
 import { useAsync, useDrive, type DriveFile } from "../drive";
 import { ago, shortDate } from "../format";
-import { BOTH, isFor, personName, type Goal, type Lead, type Project, type Task } from "../types";
+import { BOTH, isFor, personName, type Goal, type Project, type Task } from "../types";
 
 export default function Home() {
   const { me } = useMe();
   const tasks = useResource<Task[]>("tasks");
-  const leads = useResource<Lead[]>("leads");
+  const [category, setCategory] = useState("all");
   const projects = useResource<Project[]>("projects");
   const goals = useResource<Goal[]>("goals");
   const ga = useGoalActions(goals);
   const activeGoals = (goals.data ?? []).filter((g) => g.status === "activo");
 
-  // Las tuyas y las de los dos, en el orden del tablero de Tareas (el que se arma arrastrando): primero las en curso.
-  const mine = (tasks.data ?? [])
-    .filter((t) => isFor(t.assignee, me.id) && t.status !== "hecha")
-    .sort((a, b) => Number(b.status === "en_curso") - Number(a.status === "en_curso") || byOrder(a, b));
+  const mine = (tasks.data ?? []).filter((t) => isFor(t.assignee, me.id) && t.status !== "hecha");
   const unassigned = (tasks.data ?? []).filter((t) => !t.assignee && t.status !== "hecha");
-  const newLeads = (leads.data ?? []).filter((l) => l.status === "nuevo");
+  const open = (tasks.data ?? []).filter((t) => t.status !== "hecha" &&
+    (category === "all" || String(t.project_id) === category))
+    .sort((a, b) => Number(b.status === "en_curso") - Number(a.status === "en_curso") || byOrder(a, b));
   const projectName = (id: number | null) => projects.data?.find((p) => p.id === id)?.name ?? "";
 
   return (
@@ -53,25 +53,30 @@ export default function Home() {
         {(ga.error || goals.error) && <p className="alert">{ga.error || goals.error}</p>}
         {goals.data && !activeGoals.length && <p className="muted">No hay objetivos en curso. Agregá uno con +.</p>}
         <div className="goals">
-          {activeGoals.map((g) => <GoalItem key={g.id} goal={g} onAdd={(n) => ga.step(g, n)} onOpen={() => ga.setPanel(g)} />)}
+          {activeGoals.map((g) => <GoalItem key={g.id} goal={g} onDelete={() => ga.remove(g.id)} onAdd={(n) => ga.step(g, n)} onOpen={() => ga.setPanel(g)} />)}
         </div>
         <GoalPanel state={ga.panel} onClose={() => ga.setPanel(null)} onSubmit={ga.submit} onDelete={ga.remove} />
       </section>
 
       <section className="card">
         <div className="card-head">
-          <h2>Tus tareas</h2>
+          <h2>Tareas abiertas</h2>
           <Link to="/tareas">Ver todas</Link>
         </div>
+        <select aria-label="Filtrar tareas por proyecto" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="all">Todos los proyectos</option>
+          {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <option value="null">Sin proyecto</option>
+        </select>
         {tasks.loading && !tasks.data && <Loading />}
         {tasks.error && <p className="alert">{tasks.error}</p>}
-        {!tasks.loading && mine.length === 0 && <p className="muted">No tenés tareas abiertas.</p>}
-        <ul className="list">
-          {mine.slice(0, 8).map((t) => (
+        {!tasks.loading && open.length === 0 && <p className="muted">No hay tareas abiertas para esta selección.</p>}
+        <ul className="list home-tasks">
+          {open.map((t) => (
             <li key={t.id}>
               <Priority p={t.priority} />
               <span className="grow">{t.title}</span>
-              {t.assignee === BOTH && <span className="avatar ambos">Ambos</span>}
+              <span className={`avatar ${t.assignee ?? ""}`}>{t.assignee === BOTH ? "Ambos" : t.assignee ? personName(t.assignee) : "Sin asignar"}</span>
               <span className="muted small">{projectName(t.project_id)}</span>
               {t.due_date && <span className="pill">{shortDate(t.due_date)}</span>}
             </li>
@@ -82,44 +87,23 @@ export default function Home() {
       <section className="stats">
         <Stat to="/tareas" value={mine.length} label="Tareas tuyas abiertas" />
         <Stat to="/tareas" value={unassigned.length} label="Tareas sin asignar" />
-        <Stat to="/respuestas" value={newLeads.length} label="Respuestas nuevas del form" accent={newLeads.length > 0} />
-        <Stat to="/respuestas" value={leads.data?.length ?? 0} label="Presupuestos en total" />
       </section>
 
       <ContextFeed projects={projects.data ?? null} />
 
       <RecentDrive />
 
-      <div className="grid-2">
-        <section className="card">
-          <h2>Cotizador / form</h2>
-          {FORM_URL ? (
-            <p>
-              Link público: <a href={FORM_URL} target="_blank" rel="noreferrer">{FORM_URL}</a>{" "}
-              <button className="link" onClick={() => navigator.clipboard.writeText(FORM_URL)}>Copiar</button>
-            </p>
-          ) : (
-            <p className="alert">
-              Todavía no hay un link público actualizado. Cuando esté, cargalo en <code>VITE_FORM_URL</code> y aparece acá.
-            </p>
-          )}
-          <p className="muted small">
-            Configuración del form (precios, textos) desde el dashboard: próxima versión. La tabla <code>settings</code> ya está creada.
-          </p>
-        </section>
-
-        <section className="card">
-          <h2>Accesos</h2>
-          <ul className="links">
-            {LINKS.map((l) => (
-              <li key={l.url}>
-                <a href={l.url} target="_blank" rel="noreferrer">{l.label}</a>
-                <span className="pill">{l.hint}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <section className="card">
+        <h2>Accesos</h2>
+        <ul className="links">
+          {LINKS.map((l) => (
+            <li key={l.url}>
+              <a href={l.url} target="_blank" rel="noreferrer">{l.label}</a>
+              <span className="pill">{l.hint}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

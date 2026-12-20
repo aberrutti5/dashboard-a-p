@@ -7,7 +7,7 @@ import { Loading, RetryBadge } from "./components/Loading";
 import { OndaMark } from "./components/OndaMark";
 import { ShoreIntro } from "./components/ShoreIntro";
 import { DEMO } from "./config";
-import { ContextsProvider, useContexts } from "./contexts";
+import { ContextsProvider } from "./contexts";
 import ContextPage from "./pages/Context";
 import Home from "./pages/Home";
 import Leads from "./pages/Leads";
@@ -15,6 +15,7 @@ import Login from "./pages/Login";
 import Prospects from "./pages/Prospects";
 import Products, { ProductPage } from "./pages/Products";
 import Settings from "./pages/Settings";
+import Projects, { ProjectNav } from "./pages/Projects";
 import Tasks from "./pages/Tasks";
 import Goals from "./pages/Goals";
 import { THEMES, useTheme, type Theme } from "./theme";
@@ -74,12 +75,8 @@ function Shell() {
             <NavLink to="/" end>Inicio</NavLink>
             <NavLink to="/objetivos">Objetivos</NavLink>
             <NavLink to="/tareas">Tareas</NavLink>
-            <NavLink to="/prospectos">Prospectos</NavLink>
-            <NavLink to="/productos">Productos</NavLink>
-            <NavLink to="/respuestas">Respuestas del form</NavLink>
+            <NavLink to="/proyectos">Proyectos</NavLink>
             <NavLink to="/ajustes">Ajustes</NavLink>
-            <span className="nav-label">Contextos</span>
-            <ContextLinks />
           </nav>
           <div className="sidebar-foot">
             {DEMO && <span className="pill warn">Modo demo</span>}
@@ -95,7 +92,11 @@ function Shell() {
             </div>
           )}
           <JobProvider user={me.data.me.id}>
+          <ProjectNav />
           <Routes>
+            <Route path="/proyectos" element={<Projects />} />
+            <Route path="/proyectos/:slug" element={<Projects />} />
+            <Route path="/proyectos/:slug/tareas" element={<Tasks key="project" />} />
             <Route path="/" element={<Home />} />
             <Route path="/objetivos" element={<Goals />} />
             <Route path="/tareas" element={<Tasks />} />
@@ -112,20 +113,6 @@ function Shell() {
       </div>
     </ContextsProvider>
     </MeContext.Provider>
-  );
-}
-
-function ContextLinks() {
-  const { data, loading, error } = useContexts();
-  if (loading) return <span className="nav-hint">Leyendo Drive…</span>;
-  if (error) return <span className="nav-hint" title={error}>Drive no disponible</span>;
-  if (!data?.length) return <span className="nav-hint">Ninguno en «ideas»</span>;
-  return (
-    <>
-      {data.map((c) => (
-        <NavLink key={c.key} to={`/contexto/${c.key}`}>{c.label}</NavLink>
-      ))}
-    </>
   );
 }
 

@@ -1,6 +1,6 @@
 import { Loading } from "../components/Loading";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useMe } from "../App";
 import { useApi, useResource } from "../api";
 import { NEW_PROJECT, NewProjectDialog } from "../components/NewProject";
@@ -28,7 +28,10 @@ export default function Tasks() {
   const api = useApi();
   const tasks = useResource<Task[]>("tasks");
   const projects = useResource<Project[]>("projects");
-  const [filter, setFilter] = useState<Filter>({ project: "all", person: "all" });
+  const { slug } = useParams();
+  const scope = projects.data?.find((p) => p.slug === slug);
+  const [selection, setFilter] = useState<Filter>({ project: "all", person: "all" });
+  const filter = scope ? { ...selection, project: scope.id } : selection;
   const [editing, setEditing] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Al crear un proyecto desde un selector, a quién avisarle el id nuevo.
@@ -38,11 +41,11 @@ export default function Tasks() {
   const [drop, setDrop] = useState<Drop | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
-  const visible = (tasks.data ?? []).filter(
-    (t) =>
+  const matches = (t: Task) =>
       (filter.project === "all" || t.project_id === filter.project) &&
-      (filter.person === "all" || (filter.person === "none" ? !t.assignee : filter.person === BOTH ? t.assignee === BOTH : isFor(t.assignee, filter.person)))
-  );
+      (filter.person === "all" || (filter.person === "none" ? !t.assignee : filter.person === BOTH ? t.assignee === BOTH : isFor(t.assignee, filter.person)));
+  const visible = (tasks.data ?? []).filter(matches);
+  if (slug && !scope) return <div className="page">{projects.loading ? <Loading /> : projects.error || "Proyecto no encontrado"}</div>;
   const project = (id: number | null) => projects.data?.find((p) => p.id === id);
   const askNewProject = (then: (id: number) => void) => setNewProjectFor(() => then);
   const filtered = filter.project === "all" ? undefined : project(filter.project);
@@ -118,13 +121,13 @@ export default function Tasks() {
   return (
     <div className="page wide">
       <header className="page-head row">
-        <h1>Tareas</h1>
+        <h1>{scope ? "Tareas del proyecto" : "Tareas"}</h1>
         <div className="filters">
-          <select value={filter.project} onChange={(e) => setFilter({ ...filter, project: e.target.value === "all" ? "all" : Number(e.target.value) })} aria-label="Proyecto">
+          {!scope && <select value={filter.project} onChange={(e) => setFilter({ ...filter, project: e.target.value === "all" ? "all" : Number(e.target.value) })} aria-label="Proyecto">
             <option value="all">Todos los proyectos</option>
             {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          {filteredContext && <Link to={`/contexto/${filteredContext.key}`} className="small">Ver contexto</Link>}
+          </select>}
+          {!scope && filteredContext && <Link to={`/contexto/${filteredContext.key}`} className="small">Ver contexto</Link>}
           <button className={`btn small-btn archive-toggle ${showArchived ? "primary" : ""}`} onClick={() => setShowArchived(!showArchived)} title="Ver las tareas archivadas">
             <ArchiveIcon /> {showArchived ? "Volver al tablero" : "Archivadas"}
           </button>
@@ -139,6 +142,7 @@ export default function Tasks() {
       </header>
 
       {!showArchived && <QuickAdd
+        locked={filter.project !== "all"}
         projects={projects.data ?? []}
         defaultProject={filter.project === "all" ? projects.data?.[0]?.id ?? null : filter.project}
         defaultAssignee={filter.person === "all" ? me.id : filter.person === "none" ? null : filter.person}
@@ -150,7 +154,7 @@ export default function Tasks() {
       {tasks.loading && !tasks.data && <Loading />}
 
       {showArchived ? (
-        <Archived project={project} onRestore={(id) => archive([id], false)} />
+        <Archived matches={matches} project={project} onRestore={(id) => archive([id], false)} />
       ) : (
       <div className="board">
         {TASK_STATUS.map((col) => {
@@ -286,9 +290,9 @@ function TaskCard({ task, project, dragging, onDragStart, onDragEnd, onOpen, onM
 }
 
 /** Las archivadas: no están en el tablero ni en Inicio. Se pueden desarchivar. */
-function Archived({ project, onRestore }: { project: (id: number | null) => Project | undefined; onRestore: (id: number) => Promise<void> }) {
+function Archived({ matches, project, onRestore }: { matches: (t: Task) => boolean; project: (id: number | null) => Project | undefined; onRestore: (id: number) => Promise<void> }) {
   const archived = useResource<Task[]>("tasks?archived=1");
-  const list = archived.data ?? [];
+  const list = (archived.data ?? []).filter(matches);
   return (
     <section className="card archived">
       <div className="card-head">
@@ -297,7 +301,7 @@ function Archived({ project, onRestore }: { project: (id: number | null) => Proj
       </div>
       {archived.loading && !archived.data && <Loading />}
       {archived.error && <p className="alert">{archived.error}</p>}
-      {archived.data && !list.length && <p className="muted">Todavía no hay tareas archivadas.</p>}
+      {archived.data && !list.length && <p className="muted">No hay tareas archivadas para esta selección.</p>}
       <ul className="archived-list">
         {list.map((t) => {
           const p = project(t.project_id);
@@ -327,13 +331,13 @@ function Archived({ project, onRestore }: { project: (id: number | null) => Proj
   );
 }
 
-function QuickAdd({ projects, defaultProject, defaultAssignee, onAdd, onNewProject }: {
-  projects: Project[]; defaultProject: number | null; defaultAssignee: string | null; onAdd: (t: Partial<Task>) => Promise<void>;
+function QuickAdd({ locked, projects, defaultProject, defaultAssignee, onAdd, onNewProject }: {
+  locked: boolean; projects: Project[]; defaultProject: number | null; defaultAssignee: string | null; onAdd: (t: Partial<Task>) => Promise<void>;
   onNewProject: (then: (id: number) => void) => void;
 }) {
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState<number | null>(null);
-  const pid = projectId ?? defaultProject;
+  const pid = locked ? defaultProject : projectId ?? defaultProject;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -345,7 +349,7 @@ function QuickAdd({ projects, defaultProject, defaultAssignee, onAdd, onNewProje
   return (
     <form className="quick-add card" onSubmit={submit}>
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nueva tarea… (Enter para agregar)" aria-label="Nueva tarea" maxLength={200} />
-      <select
+      <select disabled={locked}
         value={pid ?? ""}
         onChange={(e) => {
           if (e.target.value === NEW_PROJECT) onNewProject(setProjectId);
