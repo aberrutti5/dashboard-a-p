@@ -1,3 +1,4 @@
+import { CloseIcon } from "./CloseIcon";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import type {Prospect} from "../types";
 import {ROUTE_START} from "../config";
@@ -168,7 +169,7 @@ export default function Planner({all,selected,me,close,saved}:{all:Prospect[];se
  const form=screen==="form";
  return <dialog ref={ref} className={"planner "+(screen==="result"?"wide-plan":"")} aria-label="Rutas comerciales" onCancel={close}>
   <header><div><small>VISITAS COMERCIALES</small><h2>{form?trip?"Recalcular ruta":"Generar ruta":screen==="library"?"Mis rutas":screen==="visit"?"Modo visita":"Tu recorrido"}</h2></div>
-   <button className="icon-btn" aria-label="Cerrar ruta" onClick={close}>✕</button></header>
+   <button className="icon-btn" aria-label="Cerrar ruta" onClick={close}><CloseIcon /></button></header>
   {form&&<form onSubmit={(e:FormEvent)=>{e.preventDefault();if(!loading)void generate(config)}}>
    <div className="it-chosen">{pending.map(id=><span key={id}>{name(id)}</span>)}</div>
    <fieldset disabled={!!loading}>

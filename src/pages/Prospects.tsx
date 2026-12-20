@@ -1,3 +1,4 @@
+import { CloseIcon } from "../components/CloseIcon";
 import {salesOffers} from "../salesOffers";
 import { useJobs } from "../components/Jobs";
 import { Loading } from "../components/Loading";
@@ -75,7 +76,7 @@ function SketchDialog({ request, onClose, onGenerate }: {
             <h2 id="sketch-title">{pitch ? "Qué ofrecerle" : title}</h2>
             <p className="muted" id="sketch-name">{request.name}{pitch && " · " + group.name}</p>
           </div>
-          <button type="button" className="icon-btn" aria-label="Cerrar" disabled={sending} onClick={onClose}>✕</button>
+          <button type="button" className="icon-btn" aria-label="Cerrar" disabled={sending} onClick={onClose}><CloseIcon /></button>
         </div>
         <fieldset className="engine-choice" aria-label="Inteligencia artificial" disabled={sending}>
           <label>
@@ -381,7 +382,7 @@ function Detail({ onRun, p, templates, onUpdated, onSave, onClose, onDelete }: {
         <h2>{p.name}</h2>
         <div className="row-gap">
           <button className={`icon-btn ${settings ? "on" : ""}`} onClick={() => setSettings(!settings)} title="Editar datos del negocio" aria-label="Editar datos del negocio" aria-pressed={settings}>⚙</button>
-          <button className="icon-btn" onClick={onClose} title="Cerrar" aria-label="Cerrar">✕</button>
+          <button className="icon-btn" onClick={onClose} title="Cerrar" aria-label="Cerrar"><CloseIcon /></button>
         </div>
       </div>
       {!settings && <BusinessInfo p={p} onUpdated={onUpdated} />}
