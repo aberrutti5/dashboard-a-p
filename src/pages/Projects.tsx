@@ -9,8 +9,8 @@ import type { Project } from "../types";
 
 const web = "paginas-web";
 
-const sections = [
-  ["/prospectos", "Prospectos"],
+const prospects = "/prospectos";
+const otherSections = [
   ["/productos", "Productos"],
   ["/respuestas", "Respuestas del form"],
 ];
@@ -21,7 +21,8 @@ export function ProjectNav({ children }: { children: ReactNode }) {
   const [, root, key] = pathname.split("/");
   const contexts = useContexts();
   const file = root === "contexto" ? contexts.data?.find((c) => c.key === key)?.name : undefined;
-  const slug = root === "proyectos" ? key : sections.some(([url]) => url === "/" + root) ? web : undefined;
+  const webSection = "/" + root === prospects || otherSections.some(([url]) => url === "/" + root);
+  const slug = root === "proyectos" ? key : webSection ? web : undefined;
   if (!slug && !file) return children;
   return <ProjectMenu slug={slug} file={file}>{children}</ProjectMenu>;
 }
@@ -40,9 +41,10 @@ function ProjectMenu({ slug, file, children }: { slug?: string; file?: string; c
       <Link className="back-projects" to="/proyectos">← Volver a Proyectos</Link>
       {project ? <>
         <strong className="project-name">{project.name}</strong>
+        {project.slug === web && <NavLink to={prospects}>Prospectos</NavLink>}
         <NavLink to={base + "/tareas"}>Tareas</NavLink>
         <NavLink to={base + "/objetivos"}>Objetivos</NavLink>
-        {project.slug === web && sections.map(([url, label]) => <NavLink key={url} to={url}>{label}</NavLink>)}
+        {project.slug === web && otherSections.map(([url, label]) => <NavLink key={url} to={url}>{label}</NavLink>)}
         {context && <NavLink to={"/contexto/" + context.key}>Contexto</NavLink>}
         {folder && <a href={folderUrl(folder)} target="_blank" rel="noreferrer">Carpeta en Drive ↗</a>}
       </> : <span className="nav-hint">{projects.loading ? "Cargando…" : projects.error || "Proyecto no encontrado"}</span>}
