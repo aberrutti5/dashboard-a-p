@@ -8,17 +8,33 @@ import { useAsync, useDrive } from "../drive";
 import { ago } from "../format";
 import { lineSnippet, renderMarkdown, sections, squash } from "../markdown";
 
-/** Muestra el contexto completo, leído en el momento desde Drive. */
+const modules = ["DASHBOARD.md","BOCETOS.md","REVISION.md","REFERENCIAS.md","PROSPECCION.md","VENTAS.md","PRECIOS.md","COTIZADOR.md","ONDA-ESTUDIO.md","FUTURO.md","HISTORIAL.md"];
 export default function ContextPage() {
+  const [params] = useSearchParams();
+  const { key } = useParams();
+  const name = params.get("modulo") || "";
+  const selected = key === "paginas-web" && modules.includes(name) ? name : "";
+  return <ContextDocument key={key + ":" + selected} selected={selected} />;
+}
+
+function ContextDocument({ selected }: { selected: string }) {
   const { key } = useParams();
   // ?linea=N: se llega desde una entrada del feed de Inicio y se muestra esa parte.
-  const [params] = useSearchParams();
-  const line = params.get("linea");
+  const [params, setParams] = useSearchParams();
+  const line = selected ? null : params.get("linea");
   const contexts = useContexts();
   const ctx = contexts.data?.find((c) => c.key === key);
   const drive = useDrive();
 
-  const state = useAsync(async () => (ctx ? { md: await drive.text(ctx.fileId) } : null), [ctx?.fileId, drive]);
+  const state = useAsync(async () => {
+    if (!ctx) return null;
+    if (!selected) return { md: await drive.text(ctx.fileId), info: ctx };
+    if (!ctx.folder) throw new Error("Falta la carpeta de Páginas web.");
+    const { file, duplicates } = await drive.findByName(ctx.folder, selected);
+    if (!file) throw new Error("No se encontró " + selected + " en Drive.");
+    const info = { ...ctx, ...file, duplicates, lastModifiedBy: file.lastModifyingUser?.displayName };
+    return { md: await drive.text(file.id), info };
+  }, [ctx?.fileId, ctx?.folder, selected, drive]);
 
   const toc = useMemo(() => (state.data ? sections(state.data.md).filter((s) => s.level === 2) : []), [state.data]);
   const html = useMemo(() => {
@@ -69,25 +85,33 @@ export default function ContextPage() {
   if (contexts.error) return <div className="page"><DriveError error={contexts.error} /></div>;
   if (!ctx) return <Navigate to="/" replace />;
 
+  const info = state.data?.info ?? ctx;
   return (
     <div className="page">
       <header className="page-head">
         <h1>Contexto: {ctx.label}</h1>
-        <p className="muted">
-          Actualizado {ago(ctx.modifiedTime)}{ctx.lastModifiedBy && ` por ${ctx.lastModifiedBy}`} ·{" "}
-          <a href={ctx.webViewLink} target="_blank" rel="noreferrer">Abrir en Drive</a>
+        {(!selected || state.data) && <p className="muted">
+          Actualizado {ago(info.modifiedTime)}{info.lastModifiedBy && ` por ${info.lastModifiedBy}`} ·{" "}
+          <a href={info.webViewLink} target="_blank" rel="noreferrer">Abrir en Drive</a>
           {ctx.folder && (
             <>
               {" · "}
               <a href={folderUrl(ctx.folder)} target="_blank" rel="noreferrer">Carpeta</a>
             </>
           )}
-        </p>
-        <p className="muted small">Solo lectura. Para editarlo, seguí las reglas de pull y push del CLAUDE.md.</p>
+        </p>}
+        {key === "paginas-web" ? (
+          <label>Consultar en Drive{" "}
+            <select value={selected} onChange={e => setParams(e.target.value ? { modulo: e.target.value } : {})}>
+              <option value="">Índice general</option>
+              {modules.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+        ) : <p className="muted small">Solo lectura. Para editarlo, seguí las reglas de pull y push del CLAUDE.md.</p>}
       </header>
       {state.loading && <Loading label="Leyendo Drive…" />}
       <DriveError error={state.error} />
-      {ctx.duplicates && <p className="alert">Hay más de un {ctx.name} en Drive: se muestra el más reciente.</p>}
+      {info.duplicates && <p className="alert">Hay más de un {info.name} en Drive: se muestra el más reciente.</p>}
       {state.data && (
         <div className="doc-layout">
           <nav className="toc">
