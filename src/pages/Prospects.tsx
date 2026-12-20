@@ -37,7 +37,7 @@ type SketchRequest = { action: "Generar" | "Regenerar" | "Guion" | "Revisar"; p?
 function SketchDialog({ request, onClose, onGenerate }: {
   request: SketchRequest;
   onClose: () => void;
-  onGenerate: (notes: string, offers?: string[]) => Promise<boolean>;
+  onGenerate: (notes: string, offers?: string[], atReset?: boolean) => Promise<boolean>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [sending, setSending] = useState(false);
@@ -47,6 +47,7 @@ function SketchDialog({ request, onClose, onGenerate }: {
   const pitch = request.action === "Guion";
   const replacing = pitch && !!request.p?.details?.script;
   const group = salesOffers(request.p?.category || "", request.p?.details?.type);
+  const [atReset, setAtReset] = useState(false);
   const [selected, select] = useState(() => group.options.filter(o => request.p?.offers?.includes(o)));
   const title = review ? "Revisar boceto" : pitch ? (replacing ? "Regenerar guion de venta" : "Generar guion de venta") : request.action === "Regenerar" ? "Regenerar boceto" : many ? "Generar bocetos" : "Generar boceto";
   useEffect(() => {
@@ -60,7 +61,7 @@ function SketchDialog({ request, onClose, onGenerate }: {
     const notes = String(new FormData(e.currentTarget).get("notes") ?? "").trim();
     setSending(true);
     setFailed(false);
-    if (await onGenerate(notes, pitch ? selected : undefined)) onClose();
+    if (await onGenerate(notes, pitch ? selected : undefined, atReset)) onClose();
     else {
       setSending(false);
       setFailed(true);
@@ -88,6 +89,10 @@ function SketchDialog({ request, onClose, onGenerate }: {
             Claude Code
           </label>
         </fieldset>
+        {request.action === "Generar" && <div className="pitch-choices">
+          <label><input type="checkbox" checked={atReset} disabled={sending} onChange={e => setAtReset(e.target.checked)} /> Esperar al 100 % de Codex</label>
+          <small>Se genera un solo boceto de la cola por cada reinicio del límite de 5 horas, en orden de pedido.</small>
+        </div>}
         {pitch && <div className="pitch-choices">
           <p className="small muted">La página web es la base. Elegí qué extras incluir en el guion.</p>
           {group.options.map(o => <label key={o}>
@@ -105,7 +110,7 @@ function SketchDialog({ request, onClose, onGenerate }: {
         {failed && <p role="alert">No se pudo confirmar el pedido. Revisá Trabajos antes de reintentar.</p>}
         <div className="row-gap">
           <button type="button" className="btn" disabled={sending} onClick={onClose}>Cancelar</button>
-          <button type="submit" className="btn primary" disabled={sending}>{sending ? "Enviando…" : title}</button>
+          <button type="submit" className="btn primary" disabled={sending}>{sending ? "Enviando…" : atReset ? "Agregar a la cola de 5 h" : title}</button>
         </div>
       </form>
     </dialog>
@@ -212,8 +217,8 @@ export default function Prospects() {
       </header>
 
       {request && <SketchDialog request={request} onClose={() => setRequest(null)}
-        onGenerate={async (notes, offers) => {
-          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers, legacyUrl:request.action==="Revisar"?request.p?.boceto_url:undefined});
+        onGenerate={async (notes, offers, atReset) => {
+          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers, atReset, legacyUrl:request.action==="Revisar"?request.p?.boceto_url:undefined});
           if (ok) pick(old => old.filter(id => !request.ids.includes(id)));
           return ok;
         }} />}

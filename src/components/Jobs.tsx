@@ -2,7 +2,7 @@ import {createContext,useContext,type ReactNode,useCallback,useEffect,useRef,use
 import {useApi} from "../api";
 import {personName} from "../types";
 import {DEMO} from "../config";
-type Job={id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
+type Job={at_reset?:boolean;id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
 type State={active?:boolean;online:boolean;seen:string|null;jobs:Job[]}
 const labels:Record<string,string>={approval:"Por aprobar",queued:"Pendientes",running:"En ejecución",done:"Completados",error:"Errores",cancelled:"Cancelados"}
 const action=(a:string)=>a==="Ruta"?"Generar ruta":a==="Guion"?"Guion de venta":a+" boceto"
@@ -59,7 +59,7 @@ function useQueue(user:string){
    try{
     const result=await post<{count?:number}>(body)
     notify(result.count===0?"Ya existe un trabajo activo o la ficha cambió.":result.count?
-      (user==="pancho"?"En cola":"Esperando aprobación de Pancho")+" · "+result.count:"")
+      (user==="pancho"?(body.atReset?"En cola de 5 h":"En cola"):"Esperando aprobación de Pancho")+" · "+result.count:"")
     await refresh()
     return true
    }catch(e){notify(e instanceof Error?e.message:"No se pudo actualizar la cola.");return false}
@@ -81,7 +81,7 @@ function useQueue(user:string){
     <div><strong>{j.name} · {action(j.action)}</strong>
     <div className="small muted">#{j.ticket} · {personName(j.requester)} · {date(j.created)}{j.finished&&" → "+date(j.finished)}{j.previous&&" · Reintento de #"+j.previous}</div>
     {j.notes && <p className="small" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>Aclaraciones · {j.notes}</p>}</div>
-    <span className={j.state==="error"?"danger":""}>{j.state==="queued"?"Puesto "+(queued.indexOf(j)+1)+" · ":""}{j.stage}</span>
+    <span className={j.state==="error"?"danger":""}>{j.state==="queued"?"Puesto "+(queued.filter(q=>!!q.at_reset===!!j.at_reset).indexOf(j)+1)+" · ":""}{j.stage}</span>
     <div className="row-gap">
      {user==="pancho"&&j.state==="approval"&&<button className="btn primary small-btn" disabled={pending} onClick={()=>submit({op:"approve",ticket:j.ticket})}>Aprobar</button>}
      {j.busy&&!j.locked&&(user==="pancho"||user===j.requester)&&<button className="btn small-btn" disabled={pending} onClick={()=>submit({op:"cancel",ticket:j.ticket})}>Cancelar</button>}
