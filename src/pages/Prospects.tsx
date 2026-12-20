@@ -37,7 +37,7 @@ type SketchRequest = { action: "Generar" | "Regenerar" | "Guion" | "Revisar"; p?
 function SketchDialog({ request, onClose, onGenerate }: {
   request: SketchRequest;
   onClose: () => void;
-  onGenerate: (notes: string, offers?: string[], atReset?: boolean) => Promise<boolean>;
+  onGenerate: (notes: string, offers?: string[], atReset?: boolean, pitchBase?: number) => Promise<boolean>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [sending, setSending] = useState(false);
@@ -48,6 +48,10 @@ function SketchDialog({ request, onClose, onGenerate }: {
   const replacing = pitch && !!request.p?.details?.script;
   const group = salesOffers(request.p?.category || "", request.p?.details?.type);
   const [atReset, setAtReset] = useState(false);
+  const [discount, setDiscount] = useState(false);
+  const [amount, setAmount] = useState("150");
+  const base = discount ? Number(amount) : 250;
+  const validBase = Number.isInteger(base) && base > 0 && (!discount || base < 250);
   const [selected, select] = useState(() => group.options.filter(o => request.p?.offers?.includes(o)));
   const title = review ? "Revisar boceto" : pitch ? (replacing ? "Regenerar guion de venta" : "Generar guion de venta") : request.action === "Regenerar" ? "Regenerar boceto" : many ? "Generar bocetos" : "Generar boceto";
   useEffect(() => {
@@ -57,11 +61,11 @@ function SketchDialog({ request, onClose, onGenerate }: {
   }, []);
   async function confirm(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (sending) return;
+    if (sending || (pitch && !validBase)) return;
     const notes = String(new FormData(e.currentTarget).get("notes") ?? "").trim();
     setSending(true);
     setFailed(false);
-    if (await onGenerate(notes, pitch ? selected : undefined, atReset)) onClose();
+    if (await onGenerate(notes, pitch ? selected : undefined, atReset, pitch ? base : undefined)) onClose();
     else {
       setSending(false);
       setFailed(true);
@@ -94,12 +98,27 @@ function SketchDialog({ request, onClose, onGenerate }: {
           <small>Se genera un solo boceto de la cola por cada reinicio del límite de 5 horas, en orden de pedido.</small>
         </div>}
         {pitch && <div className="pitch-choices">
-          <p className="small muted">La página web es la base. Elegí qué extras incluir en el guion.</p>
+          <strong>Web base · USD 250</strong>
+          <label><input type="checkbox" checked={discount} disabled={sending}
+            onChange={e => setDiscount(e.target.checked)} /> Añadir descuento</label>
+          {discount && <>
+            <label style={{flexWrap:"wrap", gap:8}}>Precio con descuento (USD)
+              <input type="number" min={1} max={249} step={1} required value={amount}
+                style={{width:88,height:36,padding:"4px 8px",marginLeft:"auto"}}
+                disabled={sending} onChange={e => setAmount(e.target.value)} />
+            </label>
+            <small aria-live="polite">{validBase
+              ? `${((250-base)*0.4).toLocaleString("es-UY",{maximumFractionDigits:1})}% de descuento · Ahorro de USD ${250-base}`
+              : "Ingresá un precio entero de USD 1 a 249."}</small>
+          </>}
+          <p className="small muted">Extras opcionales · Se cotizan aparte, sin descuento.</p>
           {group.options.map(o => <label key={o}>
             <input type="checkbox" checked={selected.includes(o)} disabled={sending}
               onChange={e => select(e.target.checked ? [...selected, o] : selected.filter(x => x !== o))} />
-            {o}
+            {o}{o === 'Menú con código QR' && ' · +USD 30'}
           </label>)}
+          {validBase && <strong aria-live="polite">{selected.includes("Menú con código QR")
+            ? `Web con menú QR · USD ${base+30}` : `Web sin extras · USD ${base}`}</strong>}
           {replacing && <small>Al terminar, el nuevo guion reemplazará al actual.</small>}
         </div>}
         {review ? <small className="muted">No se registró qué IA creó esta versión. Elegí con cuál revisarla.</small> : <label>
@@ -217,8 +236,8 @@ export default function Prospects() {
       </header>
 
       {request && <SketchDialog request={request} onClose={() => setRequest(null)}
-        onGenerate={async (notes, offers, atReset) => {
-          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers, atReset, legacyUrl:request.action==="Revisar"?request.p?.boceto_url:undefined});
+        onGenerate={async (notes, offers, atReset, pitchBase) => {
+          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers, atReset, pitchBase, legacyUrl:request.action==="Revisar"?request.p?.boceto_url:undefined});
           if (ok) pick(old => old.filter(id => !request.ids.includes(id)));
           return ok;
         }} />}
