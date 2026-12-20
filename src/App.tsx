@@ -96,6 +96,7 @@ function Shell() {
           <JobProvider user={me.data.me.id}>
           <Routes>
             <Route path="/proyectos" element={<Projects />} />
+            <Route path="/proyectos/paginas-web" element={<Navigate to="/prospectos" replace />} />
             <Route path="/proyectos/:slug" element={<Navigate to="tareas" replace />} />
             <Route path="/proyectos/:slug/objetivos" element={<Goals key="project" />} />
             <Route path="/proyectos/:slug/tareas" element={<Tasks key="project" />} />

@@ -4,6 +4,7 @@ export type Project = {
   name: string;
   description: string;
   status: "activo" | "pausado" | "terminado";
+  icon?: string | null;
   color: string;
   drive_folder_id: string | null;
   context_file_name: string | null;

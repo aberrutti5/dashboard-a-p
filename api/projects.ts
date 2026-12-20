@@ -48,6 +48,9 @@ export default route({
     await requireMember(req);
     const b = body(req);
     const id = intId(b.id);
+    const color = b.color === undefined ? null : str(b.color, 7, "Color");
+    if (color !== null && !/^#[0-9a-f]{6}$/i.test(color)) throw new HttpError(400, "Color inválido");
+    const icon = b.icon === undefined ? null : oneOf(b.icon, ["web", "cube", "star", "folder", "heart", "bolt"], "Ícono");
     // Mandar context_file_name cambia el contexto; null o "" lo quita.
     const setContext = b.context_file_name !== undefined;
     const ctx = setContext ? context(b) : { file: null, folder: null };
@@ -57,13 +60,21 @@ export default route({
          description = coalesce($3, description),
          status      = coalesce($4, status),
          context_file_name = case when $5 then $6 else context_file_name end,
-         drive_folder_id   = case when $5 then $7 else drive_folder_id end
+         drive_folder_id   = case when $5 then $7 else drive_folder_id end,
+         color = coalesce($8, color), icon = coalesce($9, icon)
        where id = $1 returning *`,
       [id, b.name === undefined ? null : str(b.name, 80, "Nombre") || null,
        b.description === undefined ? null : str(b.description, 500, "Descripción"),
        b.status === undefined ? null : oneOf(b.status, STATUS, "Estado"),
-       setContext, ctx.file, ctx.folder]
+       setContext, ctx.file, ctx.folder, color, icon]
     );
+    if (!row) throw new HttpError(404, "Proyecto no encontrado");
+    return row;
+  },
+  DELETE: async (req) => {
+    await requireMember(req);
+    const id = intId(body(req).id);
+    const [row] = await query("delete from projects where id = $1 and slug <> 'dashboard' returning id", [id]);
     if (!row) throw new HttpError(404, "Proyecto no encontrado");
     return row;
   },

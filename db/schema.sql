@@ -14,6 +14,8 @@ create table if not exists projects (
   created_at  timestamptz not null default now()
 );
 
+alter table projects add column if not exists icon text;
+
 create table if not exists tasks (
   id          serial primary key,
   project_id  integer references projects(id) on delete set null,

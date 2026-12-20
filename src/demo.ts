@@ -127,6 +127,13 @@ export function demoApi(path: string, init: { method?: string; body?: unknown })
       projects.push(p);
       return p;
     }
+    if (method === "PATCH" || method === "DELETE") {
+      const index = projects.findIndex((p) => p.id === b.id);
+      if (index < 0) throw new Error("Proyecto no encontrado");
+      if (method === "PATCH") return Object.assign(projects[index], b);
+      for (const item of [...tasks, ...goals]) if (item.project_id === b.id) item.project_id = null;
+      return projects.splice(index, 1)[0];
+    }
     return projects.map((p) => ({
       ...p,
       open_tasks: tasks.filter((t) => t.project_id === p.id && t.status !== "hecha").length,
