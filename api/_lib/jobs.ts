@@ -113,7 +113,7 @@ async function machine(b:Record<string,unknown>,pc:string){
   return {ok:true}
  }
  if(b.op==="context"){
-  const [job]=await query(`select action from studio_jobs where ${owns}`,key);
+  const [job]=await query(`select action,(select category from prospects where id=studio_jobs.prospect) as category from studio_jobs where ${owns}`,key);
   if(!job)throw new HttpError(409,"Ejecución inactiva");
   const modules:Record<string,string>={Generar:"BOCETOS",Regenerar:"BOCETOS",Revisar:"REVISION",Guion:"VENTAS",Ruta:"PROSPECCION"};
   const name=modules[String(job.action)];
@@ -127,6 +127,26 @@ async function machine(b:Record<string,unknown>,pc:string){
   if(!id)throw new HttpError(404,"Falta el módulo de Drive");
   const doc=await driveGet("files/"+id+"?alt=media","text") as string;
   if(!doc.startsWith("# "+name)||doc.length>50000)throw new HttpError(409,"Revisá el módulo de Drive");
+  if(name==="BOCETOS"){
+   const category=String(job.category||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+   const rubros:[RegExp,string][]=[
+    [/restaur|bar\b|pizz|gastron|cafe|comida|panader|helad|cervec|parrill|sushi|pasteler/,"Restaurante o café"],
+    [/peluquer|belleza|estetic|barber|manicur/,"Belleza o peluquería"],
+    [/salud|consultorio|clinic|medic|odont|veterin|psicolog/,"Salud o consultorio"],
+    [/gimnas|fitness|bienestar|pilates|yoga/,"Gimnasio o bienestar"],
+    [/escuela|academia|clases|curso/,"Academia, cursos o clases"],
+    [/hotel|alojamiento|turis|hostal/,"Alojamiento o turismo"],
+    [/domicilio|plomer|sanitari|electricista|limpieza/,"Servicios a domicilio"],
+    [/profesional|estudio|abogad|arquitect|contad/,"Servicios profesionales"],
+    [/tienda|comercio|ferreter|indumentaria|libreria|ropa/,"Tienda o comercio"]
+   ];
+   const heading=rubros.find(([re])=>re.test(category))?.[1];
+   if(heading)try{
+    const refs=await driveGet("files/1Pr5_ILmMLCw6BHqP91zELkxEpZ3OMCTt?alt=media","text") as string;
+    const section=refs.replace(/\r/g,"").split(/^## /m).find(x=>x.startsWith(heading+"\n"));
+    if(section)return {doc:doc+"\n\n## Referencias del rubro · "+section};
+   }catch{ /* Conservar el brief incluso si Drive no devuelve referencias. */ }
+  }
   return {doc};
  }
  if(b.op==="beat"||b.op==="lock"){
