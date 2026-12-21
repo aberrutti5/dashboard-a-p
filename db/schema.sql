@@ -225,3 +225,23 @@ alter table studio_jobs add column if not exists pitch_offers jsonb;
 create unique index if not exists studio_active on studio_jobs(prospect) where state in ('approval','queued','running');
 create unique index if not exists studio_single on studio_jobs(state) where state='running';
 ALTER TABLE studio_machine ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT false;
+
+-- Varios proveedores de IA (Codex, Claude Code…): cada trabajo guarda con qué IA, modelo y equipo se ejecutó.
+-- Los trabajos y equipos anteriores quedan como Codex. Un trabajo en ejecución por proveedor (antes, uno en total).
+alter table studio_jobs add column if not exists provider text not null default 'codex';
+alter table studio_jobs add column if not exists model text;
+alter table studio_jobs add column if not exists effort text;
+alter table studio_jobs add column if not exists device text;
+alter table studio_devices add column if not exists provider text not null default 'codex';
+alter table studio_devices add column if not exists owner text;
+alter table studio_devices add column if not exists label text;
+alter table studio_devices add column if not exists priority integer not null default 0;
+alter table studio_devices add column if not exists caps jsonb;
+update studio_devices set owner='pancho', label=case id when 'tower' then 'Torre' when 'laptop' then 'Laptop' else id end,
+  priority=case id when 'tower' then 0 else 1 end where provider='codex' and owner is null;
+create unique index if not exists studio_single_provider on studio_jobs(provider) where state='running';
+drop index if exists studio_single;
+-- Preferencias de cada persona (IA predeterminada, modelo y razonamiento).
+create table if not exists member_prefs (
+  member text primary key, prefs jsonb not null default '{}', updated_at timestamptz not null default now()
+);

@@ -2,8 +2,9 @@ import {createContext,useContext,type ReactNode,useCallback,useEffect,useRef,use
 import {useApi} from "../api";
 import {personName} from "../types";
 import {DEMO} from "../config";
+import {effortName,PROVIDER_OWNERS,providerName,type ProviderId,type Caps,type Prefs,type ProviderInfo} from "../providers";
 type Usage=Partial<Record<string,number>>
-function Consumption({usage:reading,before,after}:{usage?:Usage|null;before?:number;after?:number}){
+function Consumption({usage:reading,before,after,provider}:{usage?:Usage|null;before?:number;after?:number;provider?:string}){
  const usage=reading??{}
  function row(key:string,label:string){
   const start=usage[key+"Start"]??(key==="five"?before:undefined)
@@ -14,14 +15,21 @@ function Consumption({usage:reading,before,after}:{usage?:Usage|null;before?:num
   return <div><small>{label}</small><strong>{result}</strong>
    {start!=null&&end!=null&&<small>Disponible · {start}% → {end}%</small>}</div>
  }
- return <section><strong>Consumo estimado de Codex</strong>
-  <div className="om-stats">{row("five","Límite de 5 horas")}{row("week","Límite semanal")}</div>
-  <p className="small muted">Incluye otra actividad de la cuenta. El redondeo puede mostrar 0%. Si la cuota se reinicia, la medición queda incompleta.</p>
+ const reset=(key:string,label:string)=>usage[key]?<small>{label} · {new Date(usage[key]!*1000).toLocaleString("es-UY",{dateStyle:"short",timeStyle:"short"})}</small>:null
+ const tokens=usage.input!=null||usage.output!=null
+ return <section><strong>Consumo de {providerName(provider)}</strong>
+  <div className="om-stats">{row("five","Límite de 5 horas")}{row("week","Límite semanal")}
+   {tokens&&<div><small>Tokens · entrada</small><strong>{(usage.input??0).toLocaleString("es-UY")}</strong>{usage.cached!=null&&<small>Caché · {usage.cached.toLocaleString("es-UY")}</small>}</div>}
+   {tokens&&<div><small>Tokens · salida</small><strong>{(usage.output??0).toLocaleString("es-UY")}</strong>{usage.searches!=null&&<small>Búsquedas web · {usage.searches}</small>}</div>}</div>
+  <div className="row-gap">{reset("fiveNext","Próximo reinicio de 5 h")}{reset("weekNext","Próximo reinicio semanal")}</div>
+  <p className="small muted">Uso de la cuenta informado por la IA al empezar y al terminar; incluye otra actividad de la cuenta. El redondeo puede mostrar 0%. Si la cuota se reinicia, la medición queda incompleta. {!tokens&&"Tokens no disponibles para este trabajo."}</p>
  </section>
 }
-type Job={hidden?:boolean;usage?:Usage;published?:string;stars?:string;beat?:string;at_reset?:boolean;id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
-type State={devices?:{next_reset?:string;id:string;seen:string|null;online:boolean;active:boolean}[];active?:boolean;online:boolean;seen:string|null;jobs:Job[]}
-const labels:Record<string,string>={approval:"Por aprobar",queued:"Pendientes",running:"En ejecución",done:"Completados",error:"Errores",cancelled:"Cancelados"}
+type Job={provider?:string;model?:string|null;effort?:string|null;device?:string|null;hidden?:boolean;usage?:Usage;published?:string;stars?:string;beat?:string;at_reset?:boolean;id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
+type Device={next_reset?:string;id:string;provider?:string;owner?:string;label?:string;caps?:Caps|null;seen:string|null;online:boolean;active:boolean}
+type State={devices?:Device[];providers?:ProviderInfo[];prefs?:Prefs;linkable?:string|null;active?:boolean;online:boolean;seen:string|null;jobs:Job[]}
+const labels:Record<string,string>={approval:"Por aprobar",queued:"Pendientes",running:"En ejecución",done:"Completados",error:"Errores",cancelled:"Cancelados",paused:"Pausados"}
+const deviceName=(d?:Device|null,id?:string|null)=>d?.label||(id==="tower"?"Torre":id==="laptop"?"Laptop":id==="agus-pc"?"PC de Agustín":id||"")
 const action=(a:string)=>a==="Ruta"?"Generar ruta":a==="Guion"?"Guion de venta":a+" boceto"
 const date=(s:string)=>new Date(s).toLocaleString("es-UY",{dateStyle:"short",timeStyle:"short"})
 function useQueue(user:string){
@@ -79,9 +87,11 @@ function useQueue(user:string){
    if(pending)return false
    wait(true)
    try{
-    const result=await post<{count?:number}>(body)
+    const result=await post<{count?:number;state?:string}>(body)
+    const ai=providerName(String(body.provider||data.prefs?.provider||""))
+    const owner=data.providers?.find(p=>p.name===ai)?.owner
     notify(result.count===0?"Ya existe un trabajo activo o la ficha cambió.":result.count?
-      (user==="pancho"?(body.atReset?"En cola de 5 h":"En cola"):"Esperando aprobación de Pancho")+" · "+result.count:"")
+      ai+" · "+(result.state==="approval"?"Esperando aprobación de "+personName(owner):body.atReset?"En cola de 5 h":"En cola")+" · "+result.count:"")
     await refresh()
     return true
    }catch(e){notify(e instanceof Error?e.message:"No se pudo actualizar la cola.");return false}
@@ -125,53 +135,61 @@ function useQueue(user:string){
 @media(max-width:520px){.om-step{gap:5px;font-size:.8rem}.om-step span:last-child{min-width:58px}.om-stats{grid-template-columns:repeat(2,1fr)}}
 `}</style>
   <details className="card work-list" onToggle={event=>{if(event.currentTarget.open)void refresh()}}>
-   <summary><strong>Trabajos</strong> <span className={data.online&&!offline?"machine-on":"muted"}>{offline?"Sin conexión al servidor":!previous.current?"Consultando…":data.online?data.devices?.filter(d=>d.online).map(d=>d.id==="tower"?"Torre conectada":"Laptop conectada").join(" · ")||"PC conectada":"Sin equipos conectados"}</span>
+   <summary><strong>Trabajos</strong> <span className={data.online&&!offline?"machine-on":"muted"}>{offline?"Sin conexión al servidor":!previous.current?"Consultando…":data.online?(data.providers??[]).filter(p=>p.online).map(p=>p.name+" conectado").join(" · ")||"Equipo conectado":"Sin equipos conectados"}</span>
     <span className="muted small">{jobs.filter(j=>j.busy).length} activos · {jobs.filter(j=>j.state==="approval").length} por aprobar</span></summary>
-   <div className="row-gap">
-    {["tower","laptop"].map(id=>{
-      const d=data.devices?.find(x=>x.id===id)
-      return <small key={id} className={d?.online&&!offline?"machine-on":"muted"}>
-       <strong>{id==="tower"?"Torre":"Laptop"}</strong> · {offline?"Sin señal del servidor":!d?"Sin vincular":d.online?d.active?"En ejecución":"Conectada":d.seen?"Desconectada":"Esperando conexión"}
-       {d?.seen && " · "+date(d.seen)}
-      </small>
+   <div className="ai-devices">
+    {(data.providers??[]).map(p=>{
+      const ds=(data.devices??[]).filter(d=>(d.provider||"codex")===p.id)
+      const queue=jobs.filter(j=>(j.provider||"codex")===p.id)
+      return <div key={p.id} className="ai-device">
+       <strong>{p.name}</strong> <small className="muted">· equipo de {personName(p.owner)} · {queue.filter(j=>j.state==="running").length} en ejecución · {queue.filter(j=>j.state==="queued").length} en cola · {queue.filter(j=>j.state==="approval").length} por aprobar</small>
+       <div className="row-gap">{ds.length?ds.map(d=><small key={d.id} className={d.online&&!offline?"machine-on":"muted"}>
+        <strong>{deviceName(d,d.id)}</strong> · {offline?"Sin señal del servidor":d.online?d.active?"En ejecución":"Conectado":d.seen?"Desconectado":"Esperando conexión"}{d.seen&&" · "+date(d.seen)}
+       </small>):<small className="muted">Sin equipos vinculados</small>}</div>
+      </div>
     })}
-    {user==="pancho" && <button className="btn small-btn" disabled={pending} onClick={()=>{
-      if(data.devices?.some(d=>d.id==="laptop")){
-       if(confirm("¿Desvincular la laptop? Puede interrumpir un trabajo en curso."))void submit({op:"laptop",remove:true})
+    {data.linkable && <button className="btn small-btn" disabled={pending} onClick={()=>{
+      const mine=data.devices?.find(d=>d.id===data.linkable)
+      if(mine){
+       if(confirm("¿Desvincular "+deviceName(mine,mine.id)+"? Puede interrumpir un trabajo en curso."))void submit({op:"device",remove:true})
       }else{
-       const code=prompt("Pegá el código del instalador de tu laptop. Solo vinculá tu propio equipo.")
-       if(code?.trim())void submit({op:"laptop",code:code.trim()})
+       const code=prompt("Pegá el código del instalador de tu equipo. Solo vinculá tu propio equipo.")
+       if(code?.trim())void submit({op:"device",code:code.trim()})
       }
-    }}>{data.devices?.some(d=>d.id==="laptop")?"Desvincular laptop":"Vincular laptop"}</button>}
+    }}>{data.devices?.some(d=>d.id===data.linkable)?"Desvincular mi equipo":"Vincular mi equipo"}</button>}
    </div>
    <Alerts/>
    {[activeJobs,expanded?rows:rows.slice(0,5)].map((group,index)=><section key={index}>
     {index===0?<h4>Activos · {activeJobs.length}</h4>:<>
      <div className="row-gap"><h4>{expanded?"Historial completo":"Historial reciente"}</h4>
       {history.length>0&&<button className="btn small-btn" disabled={pending} onClick={()=>archive()}>Limpiar historial</button>}</div>
-     <div className="row-gap">{["","done","error","cancelled"].map(key=><button key={key} className={"btn small-btn "+(key===filter?"primary":"")} onClick={()=>{select(key);expand(false)}}>{labels[key]||"Todos"} · {key?history.filter(j=>j.state===key).length:history.length}</button>)}</div>
+     <div className="row-gap">{["","done","error","cancelled","paused"].map(key=><button key={key} className={"btn small-btn "+(key===filter?"primary":"")} onClick={()=>{select(key);expand(false)}}>{labels[key]||"Todos"} · {key?history.filter(j=>j.state===key).length:history.length}</button>)}</div>
     </>}
     {!group.length&&<p className="muted">{index?"Sin trabajos en esta vista.":"Sin trabajos activos."}</p>}
     {group.map(j=><article key={j.ticket}>
     <div><strong>{j.name} · {action(j.action)}</strong>
     <div className="small muted">#{j.ticket} · {personName(j.requester)} · {date(j.created)}{j.finished&&" → "+date(j.finished)}{j.previous&&" · Reintento de #"+j.previous}</div>
+    <div className="small ai-tag"><b data-ai={j.provider||"codex"}>{providerName(j.provider)}</b>{j.model?" · "+(data.devices?.flatMap(d=>d.caps?.models??[]).find(m=>m.id===j.model)?.label||j.model):" · Modelo del equipo"}{j.effort&&" · "+effortName(j.effort)}{j.device&&" · "+deviceName(data.devices?.find(d=>d.id===j.device),j.device)}{j.finished&&" · "+duration(Date.parse(j.finished)-Date.parse(j.created))}</div>
     {j.notes && <p className="small" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>Aclaraciones · {j.notes}</p>}</div>
     <span className={j.state==="error"?"danger":""}>{j.state==="queued"?"Puesto "+(queued.filter(q=>!!q.at_reset===!!j.at_reset).indexOf(j)+1)+" · ":""}{j.stage}</span>
     <div className="row-gap">
-     {user==="pancho"&&j.state==="approval"&&<button className="btn primary small-btn" disabled={pending} onClick={()=>submit({op:"approve",ticket:j.ticket})}>Aprobar</button>}
-     {j.busy&&!j.locked&&(user==="pancho"||user===j.requester)&&<button className="btn small-btn" disabled={pending} onClick={()=>submit({op:"cancel",ticket:j.ticket})}>Cancelar</button>}
-     {(j.action!=="Ruta"||user===j.requester)&&["error","cancelled"].includes(j.state)&&!jobs.some(x=>x.previous===j.ticket||x.id===j.id&&x.busy)&&<button className="btn small-btn" disabled={pending} onClick={()=>{if(!isPage(j)||confirm("Se comprobará si hay una publicación pendiente recuperable. Si no existe, el pedido se repetirá y puede consumir cuota. ¿Continuar?"))void submit({op:"retry",ticket:j.ticket})}}>{j.locked&&isPage(j)?"Recuperar o reintentar":"Reintentar"}</button>}
+     {user===ownerOf(j)&&j.state==="approval"&&<button className="btn primary small-btn" disabled={pending} onClick={()=>submit({op:"approve",ticket:j.ticket})}>Aprobar</button>}
+     {["queued","running"].includes(j.state)&&!j.locked&&(user===ownerOf(j)||user===j.requester)&&<button className="btn small-btn" disabled={pending} onClick={()=>submit({op:"pause",ticket:j.ticket})}>Pausar</button>}
+     {j.busy&&!j.locked&&(user===ownerOf(j)||user===j.requester)&&<button className="btn small-btn" disabled={pending} onClick={()=>submit({op:"cancel",ticket:j.ticket})}>Cancelar</button>}
+     {(j.action!=="Ruta"||user===j.requester)&&["error","cancelled","paused"].includes(j.state)&&!jobs.some(x=>x.previous===j.ticket||x.id===j.id&&x.busy)&&<button className="btn small-btn" disabled={pending} onClick={()=>{if(j.state==="paused"||!isPage(j)||confirm("Se comprobará si hay una publicación pendiente recuperable. Si no existe, el pedido se repetirá con "+providerName(j.provider)+" y puede consumir cuota. ¿Continuar?"))void submit({op:"retry",ticket:j.ticket})}}>{j.state==="paused"?"Reanudar":j.locked&&isPage(j)?"Recuperar o reintentar":"Reintentar"}</button>}
     </div>
     {!j.busy&&<button className="btn small-btn" disabled={pending} onClick={()=>archive(j)}>Quitar del historial</button>}
-    {!isPage(j)&&!j.busy&&<div className="onda-monitor"><details><summary>Ver detalles</summary><Consumption usage={j.usage}/></details></div>}
-    {isPage(j)&&<Monitor job={j} jobs={jobs} user={user} next={Math.max(0,...(data.devices||[]).filter(d=>d.online).map(d=>Number(d.next_reset)||0))*1000} first={queued.find(q=>q.at_reset)?.ticket===j.ticket}/>}
+    {!isPage(j)&&!j.busy&&<div className="onda-monitor"><details><summary>Ver detalles</summary><Consumption usage={j.usage} provider={j.provider}/></details></div>}
+    {isPage(j)&&<Monitor job={j} jobs={jobs} user={user} next={Math.max(0,...(data.devices||[]).filter(d=>d.online&&(d.provider||"codex")===(j.provider||"codex")).map(d=>Number(d.next_reset)||0))*1000} first={queued.find(q=>q.at_reset&&(q.provider||"codex")===(j.provider||"codex"))?.ticket===j.ticket}/>}
    </article>)}
    </section>)}
    {rows.length>5&&<button className="btn" onClick={()=>expand(!expanded)}>{expanded?"Mostrar últimos cinco":"Ver historial completo"}</button>}
   </details>
  </>
  const alert=notice&&<div className="job-note" role="status">{notice}<button className="link" onClick={()=>notify("")}>Cerrar</button></div>
- return {jobs,enabled,pending,panel,submit,alert,refresh}
+ const savePrefs=useCallback(async(set:Prefs)=>{const prefs=await post<Prefs>({op:"prefs",set});set&&setData(prefs);return prefs},[post])
+ function setData(prefs:Prefs){set(d=>({...d,prefs}))}
+ return {jobs,enabled,pending,panel,submit,alert,refresh,info:data,savePrefs}
 }
 
 const Context=createContext<ReturnType<typeof useQueue>|null>(null)
@@ -182,6 +200,7 @@ export function JobProvider({user,children}:{user:string;children:ReactNode}){
 }
 
 const isPage=(j:Job)=>j.action==="Generar"||j.action==="Regenerar"
+const ownerOf=(j:Job)=>PROVIDER_OWNERS[(j.provider||"codex") as ProviderId]
 const steps={prep:"Preparación",web:"Internet",ig:"Instagram",photos:"Fotografías",design:"Diseño y programación",checks:"Verificaciones",fix:"Correcciones",publish:"Publicación"}
 type EventRow={previews?:{name:string;jpeg:string}[];step:string;at:number;text:string;status:string;input?:number;output?:number;cached?:number;model?:string;effort?:string;before?:number;after?:number;source?:string;sources?:string[];summary?:string;query?:string;photo?:string;posts?:number;searches?:number;frames?:number;boards?:number;issues?:number;available?:string[];instagram?:string[];originals?:string[];used?:string[];delivered?:string[]}
 type Report={url?:string;received?:string;events?:EventRow[];rating?:{stars:number;comment:string;by:string}}
@@ -269,7 +288,7 @@ function Monitor({job:j,jobs,next,first,user}:{job:Job;jobs:Job[];next:number;fi
   <details onToggle={e=>toggle(e.currentTarget.open)}>
    <summary>{j.busy?"Seguimiento":"Ver detalles"}{j.stars?" · "+"★".repeat(Number(j.stars)):""}</summary>
    {open&&<>
-    {!j.busy&&<Consumption usage={j.usage} before={before} after={after}/>}
+    {!j.busy&&<Consumption usage={j.usage} before={before} after={after} provider={j.provider}/>}
     {error&&<p role="status" className="danger">{error}</p>}
     {url&&<a href={url} target="_blank" rel="noreferrer">Abrir boceto publicado ↗</a>}
     {!a.first?<p className="muted">{!ready?"Consultando…":j.busy?"Sin eventos todavía.":"Sin registro detallado para este trabajo."}</p>:<>
@@ -287,7 +306,7 @@ function Monitor({job:j,jobs,next,first,user}:{job:Job;jobs:Job[];next:number;fi
       })}</div>{!url&&<small>Fotos completas al publicar.</small>}
      </details>
      <details><summary>Consumo por etapa</summary>
-      <p>{a.first.model} · {a.first.effort==="xhigh"?"Muy alto":a.first.effort}</p>
+      <p>{providerName(j.provider)} · {a.first.model} · {effortName(a.first.effort)}</p>
       <div className="om-table"><table><thead><tr><th>Etapa</th><th>Entrada</th><th>Salida</th><th>Caché</th></tr></thead><tbody>
       {[...a.timing,{label:"Total registrado",rows:es}].filter(t=>sum(t.rows,"input")!=null).map(t=><tr key={t.label}><td>{t.label}</td><td>{num(sum(t.rows,"input"))}</td><td>{num(sum(t.rows,"output"))}</td><td>{num(sum(t.rows,"cached"))}</td></tr>)}
       </tbody></table></div><small>La caché está incluida en la entrada. Solo se suman mediciones disponibles.</small>

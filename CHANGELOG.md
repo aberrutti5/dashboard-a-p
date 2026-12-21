@@ -6,6 +6,12 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.37 — 21/12/2026
+
+- Selector de IA en todos los pedidos (generar, nueva versión, lote, revisión, guion y ruta): ChatGPT Codex o Claude Code, con modelo y razonamiento cuando el equipo los informa. Cada uno elige su predeterminada en Ajustes y puede cambiarla solo para un pedido.
+- Cada IA tiene su propio equipo, cola y aprobación: Codex en el equipo de Pancho y Claude Code en el de Agustín. Pueden trabajar a la vez en negocios distintos; un negocio nunca tiene dos trabajos activos. Si un equipo está desconectado, el pedido espera. Los reintentos siguen con la misma IA.
+- Trabajos muestra IA, modelo, equipo, duración, tokens y cuotas cuando están disponibles, el estado de cada equipo y permite pausar y reanudar.
+
 ## 1.35 — 20/12/2026
 
 - Menú lateral por proyecto, objetivos filtrables en Inicio y Objetivos, grilla de tres columnas y alta de proyectos desde Proyectos. El enlace al cotizador pasa a Respuestas del form.

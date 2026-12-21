@@ -5,6 +5,8 @@ import {ROUTE_START} from "../config";
 import {clock,minutes,geometry,matrix,solve,gps,type Point,type Config,type Advice,type Visit,type Plan} from "../itinerary";
 import {useApi} from "../api";
 import {useJobs} from "./Jobs";
+import {AiPicker,useAiChoice} from "./AiPicker";
+import {providerName} from "../providers";
 import TripMap from "./TripMap";
 import "./planner.css";
 
@@ -42,6 +44,8 @@ const read=(key:string):Trip[]=>{try{return JSON.parse(localStorage.getItem(key)
 export default function Planner({all,selected,me,close,saved}:{all:Prospect[];selected:Prospect[];me:string;close:()=>void;saved:boolean}){
  const api=useApi();
  const {jobs,refresh}=useJobs();
+ const [ai,setAi]=useAiChoice("Ruta");
+ const who=providerName(ai.provider);
  const requests=jobs.filter(j=>j.action==="Ruta"&&j.requester===me&&(j.busy||j.state==="done")).slice(0,20);
  type Reply={state:string;stage:string;config:Config&{ids:number[]};advice:Trip["advice"]};
  const resultFor=(ticket:number)=>api<Reply>("me",{method:"POST",body:{op:"routeResult",ticket}});
@@ -92,7 +96,7 @@ export default function Planner({all,selected,me,close,saved}:{all:Prospect[];se
  async function generate(config:Config,targets=pending,prior?:Trip["advice"]){
   error("");tell("");
   if(config.limit&&minutes(config.limit)<=minutes(config.time))return error("El límite debe ser posterior a la salida.");
-  if(config.ai&&targets.length>40)return error("Elegí hasta 40 comercios para consultar a Codex.");
+  if(config.ai&&targets.length>40)return error("Elegí hasta 40 comercios para consultar a "+who+".");
   const controller=new AbortController();request.current=controller;
   const signal=controller.signal;
   try{
@@ -123,10 +127,10 @@ export default function Planner({all,selected,me,close,saved}:{all:Prospect[];se
    signal.throwIfAborted();
    let advice=prior??trip?.advice??{};
    if(config.ai){
-    busy("Solicitando recomendaciones a Codex…");
+    busy("Solicitando recomendaciones a "+who+"…");
     const {date,time,limit,mode,notes,duration,buffer,traffic,back}=config;
     const {ticket}=await api<{ticket:number}>("me",{method:"POST",body:{
-     op:"route",ids:ps.map(p=>p.id),date,time,limit,mode,notes,duration,buffer,traffic,back,
+     op:"route",...ai,ids:ps.map(p=>p.id),date,time,limit,mode,notes,duration,buffer,traffic,back,
      history:ps.map(p=>history[p.id]?{...history[p.id],note:history[p.id].note.slice(0,400)}:null),
      minutes:legs.map(row=>row.map(x=>x.min))
     }});
@@ -173,7 +177,7 @@ export default function Planner({all,selected,me,close,saved}:{all:Prospect[];se
   {form&&<form onSubmit={(e:FormEvent)=>{e.preventDefault();if(!loading)void generate(config)}}>
    <div className="it-chosen">{pending.map(id=><span key={id}>{name(id)}</span>)}</div>
    <fieldset disabled={!!loading}>
-    {!trip&&<><div className="it-ai"><button type="button" aria-pressed={config.ai} onClick={()=>update({ai:true})}>ChatGPT Codex</button><button type="button" disabled title="Pendiente de conexión">Claude Code</button></div>
+    {!trip&&<>{config.ai&&<AiPicker action="Ruta" value={ai} onChange={setAi} me={me}/>}
     <label className="it-check"><input type="checkbox" checked={!config.ai} onChange={e=>update({ai:!e.target.checked})}/>Cálculo rápido local sin consultar a la IA</label></>}
     <div className="it-grid">
      <label>Fecha<input required type="date" min={today()} value={config.date} onChange={e=>update({date:e.target.value})}/></label>
@@ -186,14 +190,14 @@ export default function Planner({all,selected,me,close,saved}:{all:Prospect[];se
     <label>Optimizar por<select value={config.mode} onChange={e=>update({mode:e.target.value})}>{Object.entries(modes).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <div className="it-grid thirds">{([["duration","Visita (min)"],["buffer","Margen (min)"],["traffic","Tránsito (+%)"]] as const).map(([k,v])=><label key={k}>{v}<input type="number" required min={k==="duration"?1:0} max={180} defaultValue={config[k]} onChange={e=>update({[k]:Number(e.target.value)})}/></label>)}</div>
     <label className="it-check"><input type="checkbox" checked={config.back} onChange={e=>update({back:e.target.checked})}/>Volver al punto de partida original</label>
-    {config.ai&&<label>Aclaraciones para Codex (opcional)<textarea rows={2} maxLength={1000} value={config.notes} onChange={e=>update({notes:e.target.value})} placeholder="Por ejemplo, evitar el horario de almuerzo."/></label>}
-    <small className="muted">Hora de Uruguay · Auto. OSRM recibe las coordenadas para calcular tramos. {config.ai?"Codex recomienda horarios de visita.":"El recálculo conserva las recomendaciones disponibles."}</small>
+    {config.ai&&<label>Aclaraciones para {who} (opcional)<textarea rows={2} maxLength={1000} value={config.notes} onChange={e=>update({notes:e.target.value})} placeholder="Por ejemplo, evitar el horario de almuerzo."/></label>}
+    <small className="muted">Hora de Uruguay · Auto. OSRM recibe las coordenadas para calcular tramos. {config.ai?who+" recomienda horarios de visita.":"El recálculo conserva las recomendaciones disponibles."}</small>
    </fieldset>
    {!loading&&<footer><button type="button" className="btn" onClick={()=>trip?setScreen("result"):close()}>Cancelar</button><button className="btn primary" disabled={!pending.length}>{trip?"Recalcular ruta":"Generar ruta"}</button></footer>}
   </form>}
   {loading&&<p role="status">{loading}</p>}
   {screen==="library"&&<>
-    {requests.map(j=><div className="it-card" key={j.ticket}><strong>Codex · {j.name}</strong><p>#{j.ticket} · {j.stage}</p>
+    {requests.map(j=><div className="it-card" key={j.ticket}><strong>{providerName(j.provider)} · {j.name}</strong><p>#{j.ticket} · {j.stage}</p>
     {j.state==="done"&&<><button disabled={!!loading} className="btn" onClick={()=>resume(j.ticket)}>Ver recorrido</button>
     {!localStorage.getItem(storage+".start."+j.ticket)&&<small> Se usará tu casa como punto de partida.</small>}</>}</div>)}
     {!requests.length&&!library.length&&<p>Seleccioná los comercios en Prospectos y tocá «Generar ruta». Las rutas guardadas aparecerán acá.</p>}
@@ -210,7 +214,7 @@ export default function Planner({all,selected,me,close,saved}:{all:Prospect[];se
     {plan.stops.length>0&&<TripMap plan={plan}/>}
     <div className="row-gap">{routes(trip).map((url,i,a)=><a key={i} className="btn" href={url} target="_blank" rel="noreferrer">Google Maps{a.length>1?" · Tramo "+(i+1):""} ↗</a>)}</div>
     <p className="muted small">{plan.approx?"Sin conexión a OSRM. Distancia estimada en línea recta × 1,3 y velocidad de 30 km/h.":"Tramos de OSRM."} {plan.line.length?"":"Trazado orientativo."} Tránsito estimado +{plan.config.traffic}%. Sin afluencia en vivo. Confirmá feriados y horarios especiales.</p>
-    <small>{plan.ai?"Consejos de Codex":"Cálculo local"} · {modes[plan.config.mode as keyof typeof modes]}</small>
+    <small>{plan.ai?"Consejos de la IA":"Cálculo local"} · {modes[plan.config.mode as keyof typeof modes]}</small>
     {plan.stops[0]?.wait>10&&<p>Podés salir a las {clock(plan.departure+plan.stops[0].wait)} y evitar la espera inicial.</p>}
     {!!plan.excluded.length&&<div className="it-card it-later"><strong>Para otro momento · {plan.excluded.length}</strong>{plan.excluded.map(x=><p key={x.id}><b>{name(x.id)}</b> · {x.why}</p>)}</div>}
     {count>0&&<section className="it-card"><b>Registro de visitas</b>{Object.entries(trip.log).map(([id,v])=><p key={id}>{name(+id)} · {v.status} · {v.time} {v.next&&" · Volver el "+fmt(v.next)} {v.preferred&&" · "+v.preferred}<br/>{v.note}</p>)}</section>}
@@ -220,7 +224,7 @@ export default function Planner({all,selected,me,close,saved}:{all:Prospect[];se
       <small>{byId(s.id)?.address||byId(s.id)?.zone} · {km(s.km)} · {s.min} min en auto{ s.wait?" · Espera "+s.wait+" min":""}</small>
       <p><span className={"it-grade q"+s.quality}>{trip.log[s.id]?.status|| (s.unknown?"Sin confirmar":["Oportunidad baja","Oportunidad media","Oportunidad alta"][s.quality])}</span> {s.reason}</p>
       <details><summary>Horario y navegación</summary><p>{s.hours}</p><p>Confianza {s.unknown?"baja":"media"} · Afluencia {s.unknown?"desconocida":s.quality===0?"posiblemente alta":"posiblemente moderada o baja"}</p>
-      {trip.advice[s.id]&&trip.advice[s.id].ideal!=="00:00"&&<p>Codex sugiere {trip.advice[s.id].ideal} · {trip.advice[s.id].why}</p>}
+      {trip.advice[s.id]&&trip.advice[s.id].ideal!=="00:00"&&<p>Sugerencia de la IA: {trip.advice[s.id].ideal} · {trip.advice[s.id].why}</p>}
       {history[s.id]?.preferred&&<p>Horario anotado en la visita anterior · {history[s.id].preferred}</p>}
       {s.walk&&<p>Paradas cercanas. Evaluá estacionar una sola vez y caminar.</p>}
       <a href={navigation(s.at)} target="_blank" rel="noreferrer">Cómo llegar ↗</a></details>

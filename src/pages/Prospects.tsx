@@ -1,6 +1,8 @@
 import { CloseIcon } from "../components/CloseIcon";
 import {salesOffers} from "../salesOffers";
 import { useJobs } from "../components/Jobs";
+import { AiPicker, useAiChoice } from "../components/AiPicker";
+import { otherProvider, providerName, type AiChoice } from "../providers";
 import { Loading } from "../components/Loading";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMe } from "../App";
@@ -37,8 +39,10 @@ type SketchRequest = { action: "Generar" | "Regenerar" | "Guion" | "Revisar"; p?
 function SketchDialog({ request, onClose, onGenerate }: {
   request: SketchRequest;
   onClose: () => void;
-  onGenerate: (notes: string, offers?: string[], atReset?: boolean, pitchBase?: number) => Promise<boolean>;
+  onGenerate: (notes: string, offers?: string[], atReset?: boolean, pitchBase?: number, ai?: AiChoice) => Promise<boolean>;
 }) {
+  const { me } = useMe();
+  const [ai, setAi] = useAiChoice(request.action);
   const dialog = useRef<HTMLDialogElement>(null);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -79,7 +83,7 @@ function SketchDialog({ request, onClose, onGenerate }: {
     const notes = String(new FormData(e.currentTarget).get("notes") ?? "").trim();
     setSending(true);
     setFailed(false);
-    if (await onGenerate(prefix + notes, pitch ? selected : undefined, atReset, pitch ? base : undefined)) onClose();
+    if (await onGenerate(prefix + notes, pitch ? selected : undefined, atReset, pitch ? base : undefined, ai)) onClose();
     else {
       setSending(false);
       setFailed(true);
@@ -121,18 +125,9 @@ function SketchDialog({ request, onClose, onGenerate }: {
         <div style={{display:choosing?"none":"contents"}}>
         {regen && <div className="row"><small>{reuse.length?"Reutilizar · "+reuse.join(", "):"Investigar de cero"}</small>
           <button type="button" className="btn" disabled={sending} onClick={()=>choose(true)}>Cambiar</button></div>}
-        <fieldset className="engine-choice" aria-label="Inteligencia artificial" disabled={sending}>
-          <label>
-            <input type="radio" name="engine" value="codex" defaultChecked />
-            ChatGPT Codex
-          </label>
-          <label title="Todavía no está conectado">
-            <input type="radio" name="engine" value="claude" disabled />
-            Claude Code
-          </label>
-        </fieldset>
+        <AiPicker action={request.action} value={ai} onChange={setAi} disabled={sending} me={me.id} />
         {(request.action === "Generar" || request.action === "Regenerar") && <div className="pitch-choices">
-          <label><input type="checkbox" checked={atReset} disabled={sending} onChange={e => setAtReset(e.target.checked)} /> Esperar al 100 % de Codex</label>
+          <label><input type="checkbox" checked={atReset} disabled={sending} onChange={e => setAtReset(e.target.checked)} /> Esperar al 100 % de {providerName(ai.provider)}</label>
           <small>Generar y regenerar comparten la cola. Se procesa un pedido por cada reinicio de 5 horas, en orden de llegada.</small>
         </div>}
         {pitch && <div className="pitch-choices">
@@ -213,7 +208,8 @@ export default function Prospects() {
       setRequest({ action, ids, name: p?.name || ids.length + " negocios seleccionados", p });
       return;
     }
-    await submit({op:"enqueue",action,ids});
+    // Revisión cruzada: la revisa la IA que no creó esa versión.
+    await submit({op:"enqueue",action,ids,provider:otherProvider(target?.boceto_engines?.[target.boceto_url])});
   }
   const all = prospects.data ?? [];
   const today = todayYmd();
@@ -275,8 +271,8 @@ export default function Prospects() {
       </header>
 
       {request && <SketchDialog request={request} onClose={() => setRequest(null)}
-        onGenerate={async (notes, offers, atReset, pitchBase) => {
-          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers, atReset, pitchBase, legacyUrl:request.action==="Revisar"?request.p?.boceto_url:undefined});
+        onGenerate={async (notes, offers, atReset, pitchBase, ai) => {
+          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers, atReset, pitchBase, ...ai, legacyUrl:request.action==="Revisar"?request.p?.boceto_url:undefined});
           if (ok) pick(old => old.filter(id => !request.ids.includes(id)));
           return ok;
         }} />}
@@ -479,8 +475,8 @@ function Delivery({ p, onRun, onSave }: {
   const disabled = pending || !!job;
   const exists = hasBoceto(p);
   const creator = p.boceto_engines?.[p.boceto_url];
-  const reviewer = creator === "claude" ? "ChatGPT Codex" : creator === "codex" ? "Claude Code" : "";
-  const canReview = exists && (!creator || creator === "claude");
+  const reviewer = creator ? providerName(otherProvider(creator)) : "";
+  const canReview = exists;
   const script = !!p.details?.script?.trim();
   const checks = deliveryChecks(p);
   const current = checks.find((c) => !c.done)?.id ?? null;
@@ -514,8 +510,7 @@ function Delivery({ p, onRun, onSave }: {
           </button>
         </div>}
         {enabled && exists && <small className="muted">
-          {!reviewer ? "IA de origen desconocida · Elegí quién revisa." :
-            canReview ? "Revisión con ChatGPT Codex" : "Revisión con Claude Code · Pendiente de conexión"}
+          {!reviewer ? "IA de origen desconocida · Elegí quién revisa." : `Creada con ${providerName(creator)} · Revisión con ${reviewer}`}
         </small>}
       </>
     ),

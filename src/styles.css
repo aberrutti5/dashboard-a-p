@@ -826,3 +826,19 @@ dialog.project-dialog { height: auto; border: 0; border-radius: 16px; margin: au
 
 .card > select + .goals { margin-top: 12px; }
 .card > .goals-closed { margin: 12px 0; }
+
+/* Selector de IA (Codex, Claude Code…) */
+.ai-picker { display: grid; gap: 8px; min-width: 0; }
+.ai-picker .engine-choice { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--bg); border: 1px solid var(--line); border-radius: 11px; margin: 0; padding: 3px; }
+.ai-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .5; margin-left: 7px; flex: none; }
+.ai-dot.on { background: #16815a; opacity: 1; }
+.ai-model { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ai-model label { display: grid; gap: 4px; font-size: .82rem; }
+.ai-model select { width: 100%; min-width: 0; }
+.ai-devices { display: grid; gap: 8px; margin: 6px 0 10px; }
+.ai-device { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+.ai-tag b { font-weight: 600; }
+.ai-tag b[data-ai="claude"] { color: #c15f3c; }
+.ai-tag b[data-ai="codex"] { color: #2363c3; }
+@media (max-width: 420px) { .ai-model { grid-template-columns: 1fr; } }

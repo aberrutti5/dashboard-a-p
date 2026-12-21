@@ -4,6 +4,9 @@ import { useApi, useResource } from "../api";
 import { ago } from "../format";
 import { personName } from "../types";
 import { VERSION } from "../version";
+import { useJobs } from "../components/Jobs";
+import { AiPicker, useAiChoice } from "../components/AiPicker";
+import { providerName } from "../providers";
 
 export default function Settings() {
   const { me } = useMe();
@@ -17,6 +20,7 @@ export default function Settings() {
         </div>
         <span className="pill version" title="Versión del dashboard">Versión {VERSION}</span>
       </header>
+      <AiDefaults />
       <ChangePassword />
       <ApiKeys />
     </div>
@@ -155,5 +159,38 @@ function ChangePassword() {
       {status && <p className={status.ok ? "ok-msg" : "alert"} role="status">{status.text}</p>}
       <button className="btn primary" disabled={busy}>{busy ? "Guardando…" : "Cambiar contraseña"}</button>
     </form>
+  );
+}
+
+/** IA predeterminada de cada persona. En cada pedido se puede elegir otra sin cambiar esta. */
+function AiDefaults() {
+  const { me } = useMe();
+  const { enabled, info, savePrefs } = useJobs();
+  const [page, setPage] = useAiChoice("Generar");
+  const [text, setText] = useAiChoice("Guion");
+  const [state, setState] = useState("");
+  if (!enabled) return null;
+  async function save() {
+    setState("Guardando…");
+    try {
+      const prefs = { ...info.prefs, provider: page.provider } as Record<string, unknown>;
+      for (const [kind, c] of [["page", page], ["text", text]] as const) {
+        const prev = (prefs[c.provider] as Record<string, unknown>) ?? {};
+        prefs[c.provider] = { ...prev, [kind]: c.model ? { model: c.model, effort: c.effort || null } : undefined };
+      }
+      await savePrefs(prefs as never);
+      setState("Guardado");
+    } catch (e) { setState((e as Error).message); }
+  }
+  return (
+    <section className="card settings-card">
+      <h2>Inteligencia artificial</h2>
+      <p className="muted small">Lo que se elige por defecto al pedir bocetos, revisiones, guiones y rutas. En cada pedido podés cambiarlo solo para ese trabajo. Predeterminada ahora: {providerName(info.prefs?.provider)}.</p>
+      <h3 className="small">Bocetos (generar y nuevas versiones)</h3>
+      <AiPicker action="Generar" value={page} onChange={v => { setPage(v); setState(""); }} me={me.id} />
+      <h3 className="small">Revisión, guion y ruta</h3>
+      <AiPicker action="Guion" value={text} onChange={v => { setText({ ...v }); setState(""); }} me={me.id} />
+      <div className="row-gap"><button className="btn primary" onClick={() => void save()}>Guardar</button><small className="muted" role="status">{state}</small></div>
+    </section>
   );
 }

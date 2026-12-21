@@ -4,10 +4,29 @@ import type {VercelRequest,VercelResponse} from "@vercel/node";
 import {bearer,requireMember,usesInitialPassword} from "./auth.js";
 import {query} from "./db.js";
 import {body,HttpError,intId,oneOf,str} from "./http.js";
+import {cleanCaps,DEFAULT_PROVIDER,LINKABLE,pickModel,provider,PROVIDER_IDS,PROVIDERS,type Caps,type Provider,type ProviderId} from "./providers.js";
 
 const device="7db9b51ef62313e994c7a1a77e6bfc5b07d1ddfbc8a808ffb1f793a8cce2aa12";
 const actions=["Generar","Regenerar","Revisar","Guion"] as const;
-const waiting="Esperando al 100 % de Codex · 5 h";
+const waiting=(p:Provider)=>"Esperando al 100 % de "+p.name+" · 5 h";
+const waitingApproval=(p:Provider)=>"Esperando aprobación de "+(p.owner==="pancho"?"Pancho":"Agustín");
+// Quien no es dueño del equipo pide aprobación al dueño antes de usar su suscripción.
+const initial=(user:string,p:Provider,scheduled:boolean)=>user===p.owner
+ ?{state:"queued",stage:scheduled?waiting(p):"En cola"}
+ :{state:"approval",stage:waitingApproval(p)+(scheduled?" · Cola de 5 h":"")};
+async function prefsOf(user:string){
+ const [row]=await query<{prefs:Record<string,unknown>}>("select prefs from member_prefs where member=$1",[user]);
+ const prefs=row?.prefs??{};
+ return {...prefs,provider:typeof prefs.provider==="string"&&prefs.provider in PROVIDERS?prefs.provider:DEFAULT_PROVIDER[user]??"codex"} as Record<string,unknown>&{provider:ProviderId};
+}
+async function capsOf(p:ProviderId){
+ return (await query<{caps:Caps|null}>("select caps from studio_devices where provider=$1 and caps is not null",[p])).flatMap(r=>r.caps?[r.caps]:[]);
+}
+// Proveedor, modelo y razonamiento elegidos para un pedido nuevo (o los del predeterminado de la persona).
+async function choice(user:string,b:Record<string,unknown>){
+ const p=provider(b.provider,(await prefsOf(user)).provider);
+ return {p,...pickModel(await capsOf(p.id),b.model,b.effort)};
+}
 const active="('approval','queued','running')";
 const expire=`update studio_jobs set state='error',stage='Conexión interrumpida. Verificá el resultado antes de reintentar.',finished=now()
  where state='running' and beat < now()-interval '3 minutes'`;
@@ -30,12 +49,13 @@ async function routeInput(b:Record<string,unknown>){
  return {ids,date,time,limit,duration,buffer,traffic,back:b.back===true,mode,minutes,history,shops,notes:str(b.notes,1000,"Aclaraciones")};
 }
 
-async function enqueueRoute(user:string,input:Awaited<ReturnType<typeof routeInput>>,previous:number|null){
+async function enqueueRoute(user:string,input:Awaited<ReturnType<typeof routeInput>>,previous:number|null,pick:{p:Provider;model:string|null;effort:string|null}){
  // Las claves negativas reservan un único trabajo de ruta activo por persona, sin bloquear fichas.
- const [row]=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,notes,route_input)
- values($1,$2,$3,'Ruta',$4,$5,$6,$7,$8::jsonb) on conflict do nothing returning ticket,state`,
- [user==="pancho"?-1:-2,input.date+" · "+input.shops.map(s=>s.name).join(", ").slice(0,150),user,user==="pancho"?"queued":"approval",
- user==="pancho"?"En cola":"Esperando aprobación de Pancho",previous,input.notes,JSON.stringify(input)]);
+ const start=initial(user,pick.p,false);
+ const [row]=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,notes,route_input,provider,model,effort)
+ values($1,$2,$3,'Ruta',$4,$5,$6,$7,$8::jsonb,$9,$10,$11) on conflict do nothing returning ticket,state`,
+ [user==="pancho"?-1:-2,input.date+" · "+input.shops.map(s=>s.name).join(", ").slice(0,150),user,start.state,
+ start.stage,previous,input.notes,JSON.stringify(input),pick.p.id,pick.model,pick.effort]);
  if(!row)throw new HttpError(409,"Ya hay una ruta en curso o un reintento. Consultá Mis rutas.");
  return {...row,count:1};
 }
@@ -68,48 +88,55 @@ export function safeTrace(rows:unknown){
   return [v]
  })
 }
+// Revisión cruzada: solo se revisa con una IA distinta de la que creó esa versión (o de origen desconocido si se eligió así).
+const crossReview=(j:string)=>`(p.boceto_engines->>p.boceto_url<>${j}.provider or (${j}.legacy_review and p.boceto_engines->>p.boceto_url is null))`;
 async function machine(b:Record<string,unknown>,pc:string){
+ const [device]=await query<{provider:ProviderId}>("select provider from studio_devices where id=$1",[pc]);
+ const prov=device?.provider??"codex";
  if(b.op==="poll"){
   if(b.protocol!==2)throw new HttpError(426,"Actualizá el ejecutor");
   await query(expire);
-  // Este dispositivo solo ejecuta Codex. Descartar revisiones incompatibles pendientes.
+  const caps=cleanCaps(b.caps);
+  if(caps)await query("update studio_devices set caps=$2::jsonb where id=$1",[pc,JSON.stringify(caps)]);
+  // Cada equipo solo ejecuta su proveedor. Descartar revisiones incompatibles pendientes.
   await query(`update studio_jobs j set state='error',finished=now(),stage='La versión cambió o requiere otra IA'
-    where j.action='Revisar' and j.state='queued' and not exists
-      (select 1 from prospects p where p.id=j.prospect and p.boceto_url=j.original_url and (p.boceto_engines->>p.boceto_url='claude' or (j.legacy_review and p.boceto_engines->>p.boceto_url is null)))`);
+    where j.provider=$1 and j.action='Revisar' and j.state='queued' and not exists
+      (select 1 from prospects p where p.id=j.prospect and p.boceto_url=j.original_url and ${crossReview("j")})`,[prov]);
   // Para Generar y Regenerar, route_input guarda la programación y el reinicio ya consumido.
   let reset=typeof b.fullReset==="number" && Number.isSafeInteger(b.fullReset) && b.fullReset>0 && b.fullReset<=Date.now()/1000 ? b.fullReset : null;
   if(typeof b.next==="number" && Number.isSafeInteger(b.next) && b.next>Date.now()/1000 && b.next<Date.now()/1000+18100){
     await query("update studio_devices set next_reset=$2 where id=$1",[pc,b.next]);
   }
   if(b.full===true){
-    const [last]=await query("select max(next_reset) as epoch from studio_devices");
+    const [last]=await query("select max(next_reset) as epoch from studio_devices where provider=$1",[prov]);
     if(last?.epoch)reset=Number(last.epoch)<=Date.now()/1000?Number(last.epoch):null;
   }
   const [row]=await query(`with candidate as (
-    select ticket from studio_jobs where state='queued'
-    and ($6='tower' or not exists(select 1 from studio_devices where id='tower' and seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end))
+    select ticket from studio_jobs where state='queued' and provider=$7
+    and not exists(select 1 from studio_devices d where d.provider=$7 and d.id<>$6 and d.priority<(select priority from studio_devices where id=$6)
+      and d.seen>now()-case when d.active then interval '35 seconds' else interval '150 seconds' end)
     and (action not in ('Generar','Regenerar') or route_input->>'schedule' is distinct from 'reset' or (
       $5::bigint is not null and created<=to_timestamp($5::bigint)
       and not exists(select 1 from studio_jobs used where used.action in ('Generar','Regenerar') and used.route_input->>'consumed'=($5::bigint)::text)
-    )) and (action<>'Ruta' or $4::boolean) and (action<>'Revisar' or exists(select 1 from prospects p where p.id=studio_jobs.prospect and p.boceto_url=studio_jobs.original_url and (p.boceto_engines->>p.boceto_url='claude' or (studio_jobs.legacy_review and p.boceto_engines->>p.boceto_url is null)))) and (notes='' or $2::boolean) and (pitch_offers is null or $3::boolean) and not exists(select 1 from studio_jobs where state='running')
+    )) and (action<>'Ruta' or $4::boolean) and (action<>'Revisar' or exists(select 1 from prospects p where p.id=studio_jobs.prospect and p.boceto_url=studio_jobs.original_url and ${crossReview("studio_jobs")})) and (notes='' or $2::boolean) and (pitch_offers is null or $3::boolean) and not exists(select 1 from studio_jobs where state='running' and provider=$7)
     order by (action in ('Generar','Regenerar') and route_input->>'schedule'='reset') desc nulls last, ticket limit 1 for update skip locked
   ), claim as (
-    update studio_jobs j set state='running',stage='Preparando ficha',lease=$1,beat=now(),
+    update studio_jobs j set state='running',stage='Preparando ficha',lease=$1,beat=now(),device=$6,
       route_input=case when j.action in ('Generar','Regenerar') and j.route_input->>'schedule'='reset'
         then j.route_input || jsonb_build_object('consumed',$5::bigint) else j.route_input end
     from candidate c where j.ticket=c.ticket and j.state='queued' returning j.*
   ), pulse as (
     update studio_devices set seen=now(), active=exists(select 1 from claim) where id=$6 returning active
-  ) select ticket,previous,exists(select 1 from studio_jobs prior where prior.ticket=claim.previous and prior.stage like 'Borrador guardado.%') as has_draft,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true,reset,pc]);
+  ) select ticket,previous,exists(select 1 from studio_jobs prior where prior.ticket=claim.previous and prior.stage like 'Borrador guardado.%') as has_draft,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,provider,model,effort,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true,reset,pc,prov]);
   return {job:row?.ticket?row:null,retry:!!row?.active&&!row?.ticket};
  }
  const key=[intId(b.ticket),str(b.lease,64,"Ejecución")];
  const owns="ticket=$1 and lease=$2 and state='running'";
  if(b.op==="usage"){
   const usage:Record<string,number>={}
-  for(const field of ["fiveStart","fiveEnd","weekStart","weekEnd","started","ended","fiveReset","weekReset","fiveNext","weekNext"]){
+  for(const field of ["fiveStart","fiveEnd","weekStart","weekEnd","started","ended","fiveReset","weekReset","fiveNext","weekNext","input","output","cached","turns","searches"]){
    const n=b[field]
-   if(typeof n==="number"&&Number.isSafeInteger(n)&&n>=0&&n<=(/Start|End/.test(field)?100:9999999999))usage[field]=n
+   if(typeof n==="number"&&Number.isSafeInteger(n)&&n>=0&&n<=(/Start$|End$/.test(field)?100:9999999999))usage[field]=n
   }
   await query(`update studio_jobs set route_result=coalesce(route_result,'{}'::jsonb)||jsonb_build_object('usage',$3::jsonb)
    where ticket=$1 and lease=$2 and state not in ${active}`,[...key,JSON.stringify(usage)])
@@ -166,7 +193,7 @@ async function machine(b:Record<string,unknown>,pc:string){
   return {active:!!row};
  }
  if(b.op==="read"){
-  const [p]=await query(`select p.* from prospects p join studio_jobs j on p.id=j.prospect where ${owns} and (j.action<>'Revisar' or (p.boceto_url=j.original_url and (p.boceto_engines->>p.boceto_url='claude' or (j.legacy_review and p.boceto_engines->>p.boceto_url is null))))`,key);
+  const [p]=await query(`select p.* from prospects p join studio_jobs j on p.id=j.prospect where ${owns} and (j.action<>'Revisar' or (p.boceto_url=j.original_url and ${crossReview("j")}))`,key);
   return {p};
  }
  if(b.op==="error"){
@@ -198,11 +225,11 @@ async function machine(b:Record<string,unknown>,pc:string){
  if(page&&!/^https:\/\/boceto-1d6\.pages\.dev\/[a-z0-9-]+\/(opcion-\d+\/)?$/.test(value))throw new HttpError(400,"Link inválido");
  const set=action==="Guion"?"offers=coalesce(j.pitch_offers,p.offers),details=jsonb_set(p.details,'{script}',to_jsonb($4::text))":
   action==="Revisar"?"review=$4,review_at=now()":
-  `boceto_engines=p.boceto_engines||jsonb_build_object($4::text,'codex'),bocetos=case when p.bocetos ? $4::text then p.bocetos when p.bocetos='[]' and p.boceto_url<>'' then jsonb_build_array(p.boceto_url,$4::text) else p.bocetos||jsonb_build_array($4::text) end`+
+  `boceto_engines=p.boceto_engines||jsonb_build_object($4::text,j.provider),bocetos=case when p.bocetos ? $4::text then p.bocetos when p.bocetos='[]' and p.boceto_url<>'' then jsonb_build_array(p.boceto_url,$4::text) else p.bocetos||jsonb_build_array($4::text) end`+
   (action==="Generar"?",boceto_url=$4,boceto_at=now(),message=case when p.message='' then $5 else p.message end,message_ready_at=null":"");
  const [result]=await query(`with job as (select * from studio_jobs where ${owns} and action=$3 for update),
  saved as (update prospects p set ${set},updated_at=now() from job j where p.id=j.prospect and p.status<>'descartado'
-  and p.boceto_url=j.original_url and (j.action<>'Revisar' or (p.boceto_engines->>p.boceto_url='claude' or (j.legacy_review and p.boceto_engines->>p.boceto_url is null))) and (j.action<>'Guion' or (p.details->>'script') is not distinct from j.original_script) returning p.id)
+  and p.boceto_url=j.original_url and (j.action<>'Revisar' or ${crossReview("j")}) and (j.action<>'Guion' or (p.details->>'script') is not distinct from j.original_script) returning p.id)
  update studio_jobs set state='done',stage='Listo',finished=now(),route_result=case when action in ('Generar','Regenerar') then coalesce(route_result,'{}'::jsonb)||jsonb_build_object('url',$4::text) else route_result end where ticket=$1 and exists(select 1 from saved) returning ticket`,
  [...key,action,value,...(action==="Generar"?[str(b.message,5000,"Borrador")]:[])]);
  if(!result)throw new HttpError(409,"La ficha cambió o se canceló el trabajo");
@@ -215,16 +242,49 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  const token=bearer(req)??"";
  const digest=createHash("sha256").update(token).digest("hex");
  if(digest===device)return machine(b,"tower");
- if(token.length===44 && !token.startsWith("s_") && (await query("select id from studio_devices where id='laptop' and digest=$1",[digest])).length)return machine(b,"laptop");
+ if(token.length===44 && !token.startsWith("s_")){
+  const [linked]=await query<{id:string}>("select id from studio_devices where digest=$1 and id<>'tower'",[digest]);
+  if(linked)return machine(b,linked.id);
+ }
  const {id:user}=await requireMember(req);
  if(!token.startsWith("s_")||!["pancho","agustin"].includes(user))throw new HttpError(403,"Sesión no autorizada");
  if(b.op!=="status" && await usesInitialPassword(user))throw new HttpError(403,"Cambiá la contraseña inicial en Ajustes para solicitar trabajos.");
- if(b.op==="laptop" && user==="pancho"){
-  if(b.remove===true)await query("delete from studio_devices where id='laptop'");
+ // Cada persona vincula o desvincula solo su propio equipo (Pancho: laptop de Codex; Agustín: su PC con Claude Code).
+ if((b.op==="laptop"&&user==="pancho")||(b.op==="device"&&LINKABLE[user])){
+  const d=LINKABLE[user];
+  if(b.remove===true)await query("delete from studio_devices where id=$1",[d.id]);
   else {
-   if(typeof b.code!=="string"||!/^[a-f0-9]{64}$/.test(b.code))throw new HttpError(400,"Código de laptop inválido");
-   await query("insert into studio_devices(id,digest) values('laptop',$1) on conflict(id) do update set digest=excluded.digest,seen=null,active=false,next_reset=null",[b.code]);
+   if(typeof b.code!=="string"||!/^[a-f0-9]{64}$/.test(b.code))throw new HttpError(400,"Código de equipo inválido");
+   await query(`insert into studio_devices(id,digest,provider,owner,label,priority) values($1,$2,$3,$4,$5,$6) on conflict(id) do update
+    set digest=excluded.digest,provider=excluded.provider,owner=excluded.owner,label=excluded.label,priority=excluded.priority,seen=null,active=false,next_reset=null,caps=null`,
+    [d.id,b.code,d.provider,user,d.label,d.priority]);
   }
+  return {};
+ }
+ if(b.op==="prefs"){
+  const current=await prefsOf(user);
+  if(b.set&&typeof b.set==="object"){
+   const raw=b.set as Record<string,unknown>;
+   const next:Record<string,unknown>={provider:provider(raw.provider,current.provider).id};
+   // Modelo y razonamiento predeterminados por proveedor y tipo de trabajo (página o texto).
+   for(const id of PROVIDER_IDS){
+    const src=raw[id] as Record<string,{model?:unknown;effort?:unknown}>|undefined;
+    if(!src||typeof src!=="object")continue;
+    const caps=await capsOf(id),kept:Record<string,unknown>={};
+    for(const kind of ["page","text"])if(src[kind]?.model)kept[kind]=pickModel(caps,src[kind].model,src[kind].effort);
+    next[id]=kept;
+   }
+   await query(`insert into member_prefs(member,prefs) values($1,$2::jsonb) on conflict(member) do update set prefs=excluded.prefs,updated_at=now()`,[user,JSON.stringify(next)]);
+   return next;
+  }
+  return current;
+ }
+ if(b.op==="pause"){
+  // Detiene el trabajo y conserva lo hecho: el ejecutor guarda el borrador y «Reanudar» lo retoma.
+  const mine=await query(`update studio_jobs set state='paused',stage='Pausado · Reanudá para continuar',finished=now()
+   where ticket=$1 and state in ('queued','running') and not locked and (requester=$2 or provider=any($3::text[])) returning ticket`,
+   [intId(b.ticket),user,PROVIDER_IDS.filter(id=>PROVIDERS[id].owner===user)]);
+  if(!mine.length)throw new HttpError(409,"El trabajo cambió o está publicándose");
   return {};
  }
  if(b.op==="archive"){
@@ -247,7 +307,7 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
   if(!saved.length)throw new HttpError(409,"Solo se pueden valorar versiones completadas")
   return {ok:true}
  }
- if(b.op==="route")return enqueueRoute(user,await routeInput(b),null);
+ if(b.op==="route")return enqueueRoute(user,await routeInput(b),null,await choice(user,b));
  if(b.op==="routeResult"){
   const [row]=await query(`select ticket,state,stage,route_input - 'shops' - 'history' - 'minutes' as config,route_result as advice
     from studio_jobs where action='Ruta' and requester=$1 and ticket=$2`,[user,intId(b.ticket)]);
@@ -260,13 +320,16 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
   let ids=b.ids,action=b.action,rawNotes=b.notes,offers=b.offers;
   let legacy=str(b.legacyUrl,500,"Versión");
   let previous:number|null=null;
+  let pick=b.op==="retry"?null:await choice(user,b);
   if(b.op==="retry"){
     previous=intId(b.ticket);
-    const [old]=await query("select prospect,action,route_input,requester,notes,pitch_offers,legacy_review,original_url from studio_jobs where ticket=$1 and state in ('error','cancelled')",[previous]);
+    const [old]=await query("select prospect,action,route_input,requester,notes,pitch_offers,legacy_review,original_url,provider,model,effort from studio_jobs where ticket=$1 and state in ('error','cancelled','paused')",[previous]);
     if(!old)throw new HttpError(409,"No se puede reintentar");
+    // Un reintento o reanudación sigue con la misma IA: nunca se cambia de proveedor sin pedirlo.
+    pick={p:provider(old.provider),model:old.model as string|null,effort:old.effort as string|null};
     if(old.action==="Ruta"){
       if(old.requester!==user)throw new HttpError(403,"Solo puede reintentar quien pidió la ruta");
-      return enqueueRoute(user,await routeInput(old.route_input as Record<string,unknown>),previous);
+      return enqueueRoute(user,await routeInput(old.route_input as Record<string,unknown>),previous,pick);
     }
     pitchBase=(old.route_input as {pitchBase?:number}|null)?.pitchBase;
     atReset=(old.route_input as {schedule?:string}|null)?.schedule==="reset";
@@ -286,30 +349,37 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
   if(pitchBase!=null && (a!=="Guion" || offers==null || typeof pitchBase!=="number" || !Number.isInteger(pitchBase) || pitchBase<1 || pitchBase>250))
     throw new HttpError(400,"Precio de guion inválido");
   const scheduled=(a==="Generar" || a==="Regenerar") && atReset;
-  const inserted=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,original_url,original_script,notes,pitch_offers,legacy_review,route_input)
-   select id,name,$2,$3,$4,$5,$6,boceto_url,details->>'script',$7,$8::jsonb,($3='Revisar' and $9<>'' and boceto_url=$9 and boceto_engines->>boceto_url is null),$10::jsonb from prospects where id=any($1::int[]) and status<>'descartado'
-   and ($3<>'Revisar' or boceto_engines->>boceto_url='claude' or (boceto_engines->>boceto_url is null and $9=boceto_url and $9<>'')) and ($3='Guion' or ($3='Generar')=(boceto_url='')) order by array_position($1::int[],id)
-   on conflict do nothing returning ticket`,[ids.map(id=>intId(id)),user,a,user==="pancho"?"queued":"approval",user==="pancho"?(scheduled?waiting:"En cola"):"Esperando aprobación de Pancho"+(scheduled?" · Cola de 5 h":""),previous,notes,choices,legacy,scheduled?JSON.stringify({schedule:"reset"}):pitchBase!=null?JSON.stringify({pitchBase}):null]);
+  const {p:ai,model,effort}=pick!;
+  const start=initial(user,ai,scheduled);
+  const inserted=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,original_url,original_script,notes,pitch_offers,legacy_review,route_input,provider,model,effort)
+   select id,name,$2,$3,$4,$5,$6,boceto_url,details->>'script',$7,$8::jsonb,($3='Revisar' and $9<>'' and boceto_url=$9 and boceto_engines->>boceto_url is null),$10::jsonb,$11,$12,$13 from prospects where id=any($1::int[]) and status<>'descartado'
+   and ($3<>'Revisar' or boceto_engines->>boceto_url<>$11 or (boceto_engines->>boceto_url is null and $9=boceto_url and $9<>'')) and ($3='Guion' or ($3='Generar')=(boceto_url='')) order by array_position($1::int[],id)
+   on conflict do nothing returning ticket`,[ids.map(id=>intId(id)),user,a,start.state,start.stage,previous,notes,choices,legacy,scheduled?JSON.stringify({schedule:"reset"}):pitchBase!=null?JSON.stringify({pitchBase}):null,ai.id,model,effort]);
   if(a==="Revisar" && !inserted.length)throw new HttpError(409,"Revisá la versión, la IA de origen y los trabajos activos.");
-  return {count:inserted.length};
+  return {count:inserted.length,state:start.state};
  }
  if(b.op==="approve"||b.op==="cancel"){
   const approve=b.op==="approve";
-  if(approve&&user!=="pancho")throw new HttpError(403,"Solo Pancho puede aprobar");
+  const [job]=await query<{provider:ProviderId}>("select provider from studio_jobs where ticket=$1",[intId(b.ticket)]);
+  if(!job)throw new HttpError(404,"Trabajo no encontrado");
+  const ai=provider(job.provider);
+  // Aprueba el dueño del equipo que va a ejecutarlo. Cancela quien lo pidió o el dueño del equipo.
+  if(approve&&user!==ai.owner)throw new HttpError(403,"Solo "+(ai.owner==="pancho"?"Pancho":"Agustín")+" puede aprobar trabajos de "+ai.name);
   const changed=await query(`update studio_jobs set ${approve?"state='queued',stage=case when action in ('Generar','Regenerar') and route_input->>'schedule'='reset' then $2 else 'En cola' end":"state='cancelled',stage='Cancelado',finished=now()"}
-   where ticket=$1 and ${approve?"state='approval'":"state in "+active+" and not locked and (requester=$2 or $2='pancho')"} returning ticket`,
-   approve?[intId(b.ticket),waiting]:[intId(b.ticket),user]);
+   where ticket=$1 and ${approve?"state='approval'":"state in "+active+" and not locked and (requester=$2 or $3::boolean)"} returning ticket`,
+   approve?[intId(b.ticket),waiting(ai)]:[intId(b.ticket),user,user===ai.owner]);
   if(!changed.length)throw new HttpError(409,"El trabajo cambió o está publicándose");
   return {};
  }
  if(b.op!=="status")throw new HttpError(400,"Operación inválida");
  await query(expire);
- const devices=await query("select id,seen,active,next_reset,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by seen desc nulls last");
- const rows=await query(`select ticket,prospect as id,name,action,route_result->'usage' as usage,coalesce(route_result ? ('hidden_'||$2::text),false) as hidden,(action in ('Generar','Regenerar') and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,beat,
+ const devices=await query("select id,provider,owner,label,priority,caps,seen,active,next_reset,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by provider,priority,seen desc nulls last");
+ const rows=await query(`select ticket,prospect as id,name,action,provider,model,effort,device,route_result->'usage' as usage,coalesce(route_result ? ('hidden_'||$2::text),false) as hidden,(action in ('Generar','Regenerar') and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,beat,
  case when action in ('Generar','Regenerar') then route_result->>'url' end as published,
  case when action in ('Generar','Regenerar') then route_result->'rating'->>'stars' end as stars,state in ${active} as busy
  from studio_jobs where state in ${active} or ticket<$1 order by (state in ${active}) desc,ticket desc limit 2100`,[b.before?intId(b.before):2147483647,user]);
- return {devices,active:devices.some(d=>d.active&&d.online),online:devices.some(d=>d.online),seen:devices[0]?.seen,jobs:rows};
+ const providers=PROVIDER_IDS.map(id=>({...PROVIDERS[id],online:devices.some(d=>d.provider===id&&d.online),linked:devices.some(d=>d.provider===id&&(d.id==="tower"||d.seen))}));
+ return {devices,providers,prefs:await prefsOf(user),linkable:LINKABLE[user]?.id??null,active:devices.some(d=>d.active&&d.online),online:devices.some(d=>d.online),seen:devices[0]?.seen,jobs:rows};
 }
 
 function applyPitchPrice(script:string,base:number,qr:boolean){
