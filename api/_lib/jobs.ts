@@ -100,7 +100,7 @@ async function machine(b:Record<string,unknown>,pc:string){
     from candidate c where j.ticket=c.ticket and j.state='queued' returning j.*
   ), pulse as (
     update studio_devices set seen=now(), active=exists(select 1 from claim) where id=$6 returning active
-  ) select ticket,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true,reset,pc]);
+  ) select ticket,previous,exists(select 1 from studio_jobs prior where prior.ticket=claim.previous and prior.stage like 'Borrador guardado.%') as has_draft,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true,reset,pc]);
   return {job:row?.ticket?row:null,retry:!!row?.active&&!row?.ticket};
  }
  const key=[intId(b.ticket),str(b.lease,64,"Ejecución")];
