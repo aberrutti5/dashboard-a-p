@@ -105,6 +105,16 @@ async function machine(b:Record<string,unknown>,pc:string){
  }
  const key=[intId(b.ticket),str(b.lease,64,"Ejecución")];
  const owns="ticket=$1 and lease=$2 and state='running'";
+ if(b.op==="usage"){
+  const usage:Record<string,number>={}
+  for(const field of ["fiveStart","fiveEnd","weekStart","weekEnd","started","ended","fiveReset","weekReset","fiveNext","weekNext"]){
+   const n=b[field]
+   if(typeof n==="number"&&Number.isSafeInteger(n)&&n>=0&&n<=(/Start|End/.test(field)?100:9999999999))usage[field]=n
+  }
+  await query(`update studio_jobs set route_result=coalesce(route_result,'{}'::jsonb)||jsonb_build_object('usage',$3::jsonb)
+   where ticket=$1 and lease=$2 and state not in ${active}`,[...key,JSON.stringify(usage)])
+  return {}
+ }
  if(b.op==="trace"){
   const events=JSON.stringify(safeTrace(b.events))
   if(events.length>1600000)throw new HttpError(400,"Registro demasiado extenso")
@@ -217,6 +227,12 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
   }
   return {};
  }
+ if(b.op==="archive"){
+  const tickets=Array.isArray(b.tickets)?b.tickets.slice(0,2100).map((id:unknown)=>intId(id)):[intId(b.ticket)]
+  await query(`update studio_jobs set route_result=coalesce(route_result,'{}'::jsonb)||jsonb_build_object('hidden_'||$1::text,true)
+    where ticket=any($2::int[]) and state not in ${active}`,[user,tickets])
+  return {}
+ }
  if(b.op==="monitor"){
   const [entry]=await query(`select ticket,prospect,route_result as report,beat,state,finished from studio_jobs
    where ticket=$1 and action in ('Generar','Regenerar')`,[intId(b.ticket)])
@@ -289,10 +305,10 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  if(b.op!=="status")throw new HttpError(400,"Operación inválida");
  await query(expire);
  const devices=await query("select id,seen,active,next_reset,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by seen desc nulls last");
- const rows=await query(`select ticket,prospect as id,name,action,(action in ('Generar','Regenerar') and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,beat,
+ const rows=await query(`select ticket,prospect as id,name,action,route_result->'usage' as usage,coalesce(route_result ? ('hidden_'||$2::text),false) as hidden,(action in ('Generar','Regenerar') and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,beat,
  case when action in ('Generar','Regenerar') then route_result->>'url' end as published,
  case when action in ('Generar','Regenerar') then route_result->'rating'->>'stars' end as stars,state in ${active} as busy
- from studio_jobs where state in ${active} or ticket<$1 order by (state in ${active}) desc,ticket desc limit 2100`,[b.before?intId(b.before):2147483647]);
+ from studio_jobs where state in ${active} or ticket<$1 order by (state in ${active}) desc,ticket desc limit 2100`,[b.before?intId(b.before):2147483647,user]);
  return {devices,active:devices.some(d=>d.active&&d.online),online:devices.some(d=>d.online),seen:devices[0]?.seen,jobs:rows};
 }
 
