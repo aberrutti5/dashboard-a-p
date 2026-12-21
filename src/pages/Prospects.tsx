@@ -50,14 +50,23 @@ function SketchDialog({ request, onClose, onGenerate }: {
   const [atReset, setAtReset] = useState(false);
   const regen = request.action === "Regenerar";
   const [choosing, choose] = useState(regen);
-  const [reuse, setReuse] = useState<string[]>([]);
-  const prefix = regen && reuse.length ? "[Reutilizar: " + reuse.join(", ") + "]\n" : "";
+  const modes = [
+    ["Generar desde cero", "Diseñá sin consultar los bocetos anteriores."],
+    ["Mejorar boceto", "Partí de la versión elegida y conservá lo que funciona."],
+    ["Explorar otra propuesta", "Buscá una composición distinta con la misma identidad."]
+  ] as const;
+  const [mode, setMode] = useState<number | null>(null);
+  const materials = ["Internet","Instagram","Fotografías"];
+  const [reuse, setReuse] = useState<string[]>(materials);
+  const prefix = regen && mode !== null
+    ? (reuse.length ? "[Reutilizar: " + reuse.join(", ") + "]\n" : "") + "[Modo: " + modes[mode][0] + "]\n"
+    : "";
   const [discount, setDiscount] = useState(false);
   const [amount, setAmount] = useState("150");
   const base = discount ? Number(amount) : 250;
   const validBase = Number.isInteger(base) && base > 0 && (!discount || base < 250);
   const [selected, select] = useState(() => group.options.filter(o => request.p?.offers?.includes(o)));
-  const title = review ? "Revisar boceto" : pitch ? (replacing ? "Regenerar guion de venta" : "Generar guion de venta") : request.action === "Regenerar" ? "Regenerar boceto" : many ? "Generar bocetos" : "Generar boceto";
+  const title = review ? "Revisar boceto" : pitch ? (replacing ? "Regenerar guion de venta" : "Generar guion de venta") : regen ? (mode === null ? "Nueva versión" : modes[mode][0]) : many ? "Generar bocetos" : "Generar boceto";
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -65,7 +74,7 @@ function SketchDialog({ request, onClose, onGenerate }: {
   }, []);
   async function confirm(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (choosing) { choose(false); return; }
+    if (choosing) { if (mode !== null) choose(false); return; }
     if (sending || (pitch && !validBase)) return;
     const notes = String(new FormData(e.currentTarget).get("notes") ?? "").trim();
     setSending(true);
@@ -88,15 +97,25 @@ function SketchDialog({ request, onClose, onGenerate }: {
           </div>
           <button type="button" className="icon-btn" aria-label="Cerrar" disabled={sending} onClick={onClose}><CloseIcon /></button>
         </div>
-        {regen && choosing && <div className="pitch-choices">
+        {regen && choosing && mode === null && <div className="pitch-choices">
+          <strong>¿Cómo querés crear la nueva versión?</strong>
+          {modes.map(([label, hint], index) => <button key={label} type="button" className="btn"
+            style={{display:"grid", justifyItems:"start", textAlign:"left", gap:4, padding:14, whiteSpace:"normal", height:"auto"}}
+            onClick={()=>setMode(index)}>
+            <strong>{label}</strong>
+            <small style={{fontWeight:400}}>{hint}</small>
+          </button>)}
+          <small>La nueva versión se guarda aparte. La elegida sigue activa.</small>
+        </div>}
+        {regen && choosing && mode !== null && <div className="pitch-choices">
           <strong>¿Qué querés reutilizar?</strong>
-          <small>Marcá lo que quieras conservar. Sin selecciones, se investiga de cero con las instrucciones actuales.</small>
-          {["Internet","Instagram","Fotografías"].map(key => <label key={key}>
+          <small>{modes[mode][1]} Estas casillas solo controlan el material del negocio. Desmarcá todas para volver a investigar.</small>
+          {materials.map(key => <label key={key}>
             <input type="checkbox" checked={reuse.includes(key)} onChange={e=>setReuse(e.target.checked?[...reuse,key]:reuse.filter(k=>k!==key))}/>
             {key === "Internet" ? "Internet · investigación y fuentes" : key === "Instagram" ? "Instagram · perfil y publicaciones" : "Fotografías · galería guardada"}
           </label>)}
           <small>Si falta material, se vuelve a buscar y se avisa en Trabajos. Las fotos nuevas de Instagram dependen de la consulta al perfil.</small>
-          <div className="row-gap"><button type="button" className="btn" onClick={onClose}>Cancelar</button>
+          <div className="row-gap"><button type="button" className="btn" onClick={()=>setMode(null)}>Volver</button>
           <button type="button" className="btn primary" onClick={()=>choose(false)}>Continuar</button></div>
         </div>}
         <div style={{display:choosing?"none":"contents"}}>
@@ -479,7 +498,7 @@ function Delivery({ p, onRun, onSave }: {
           {exists && <a className="btn primary small-btn" href={p.boceto_url.startsWith("http://127.0.0.1:") ? p.boceto_url : mockupUrl(p) + "?preview=1"} target="_blank" rel="noreferrer">Ver boceto</a>}
           {enabled && <button className={exists ? "btn small-btn" : "btn primary small-btn"} disabled={disabled}
             onClick={() => onRun(exists ? "Regenerar" : "Generar")}>
-            {exists ? "Regenerar boceto" : "Generar boceto"}
+            {exists ? "Nueva versión" : "Generar boceto"}
           </button>}
         </div>
         {bocetoOptions(p).length > 1 && <BocetoOptions p={p} onSave={onSave} />}
