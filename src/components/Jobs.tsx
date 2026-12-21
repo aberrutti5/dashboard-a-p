@@ -3,7 +3,8 @@ import {useApi} from "../api";
 import {personName} from "../types";
 import {DEMO} from "../config";
 type Usage=Partial<Record<string,number>>
-function Consumption({usage={},before,after}:{usage?:Usage;before?:number;after?:number}){
+function Consumption({usage:reading,before,after}:{usage?:Usage|null;before?:number;after?:number}){
+ const usage=reading??{}
  function row(key:string,label:string){
   const start=usage[key+"Start"]??(key==="five"?before:undefined)
   const end=usage[key+"End"]??(key==="five"?after:undefined)
