@@ -130,6 +130,9 @@ export function buildPitch(p: Prospect, signer: string): string {
   ].join("\n\n");
 }
 
+/** Pasada a mano a «Lista para entregar»: alcanza con tener boceto. */
+export const readyByHand = (p: Prospect) => !!p.details?.ready_by_hand && hasBoceto(p);
+
 export type Phase = "preparar" | "lista" | "contactado";
 export const PHASES: { id: Phase; n: number; label: string }[] = [
   { id: "preparar", n: 1, label: "Preparar entrega" },
@@ -141,7 +144,7 @@ export const PHASES: { id: Phase; n: number; label: string }[] = [
 export function phase(p: Prospect): Phase | null {
   if (p.status === "descartado") return null;
   if (p.status !== "por_contactar") return "contactado";
-  return deliveryChecks(p).every((c) => c.done) ? "lista" : "preparar";
+  return deliveryChecks(p).every((c) => c.done) || readyByHand(p) ? "lista" : "preparar";
 }
 
 /** Qué toca con este negocio, en pocas palabras. hot = hay que hacerlo hoy. */

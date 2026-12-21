@@ -10,7 +10,7 @@ import { useApi, useResource } from "../api";
 import { ago, shortDate } from "../format";
 import { renderMarkdown } from "../markdown";
 import {
-  bocetoOptions, buildMessage, contactMeans, deliveryChecks, goodTimeToWrite, hasBoceto, instagramLink, mockupUrl, nextStep,
+  bocetoOptions, buildMessage, contactMeans, deliveryChecks, goodTimeToWrite, hasBoceto, readyByHand, instagramLink, mockupUrl, nextStep,
   PHASES, phase, reviewOk, reviewVerdict, score, scoreDetail, todayYmd, waLink, waNumber, type Phase,
 } from "../prospects";
 import {
@@ -312,7 +312,7 @@ export default function Prospects() {
       {prospects.data && list.length === 0 && (
         <div className="card empty-state">
           <h2>No hay prospectos acá</h2>
-          <p className="muted">{!all.length ? "Agregá el primero con «Agregar»." : view === "lista" ? "Cuando un negocio tenga boceto revisado y guion de venta, aparece acá." : "Probá con otra fase."}</p>
+          <p className="muted">{!all.length ? "Agregá el primero con «Agregar»." : view === "lista" ? "Cuando un negocio tenga boceto revisado y guion de venta, o lo pases a mano desde Preparar entrega, aparece acá." : "Probá con otra fase."}</p>
         </div>
       )}
 
@@ -480,6 +480,9 @@ function Delivery({ p, onRun, onSave }: {
   const script = !!p.details?.script?.trim();
   const checks = deliveryChecks(p);
   const current = checks.find((c) => !c.done)?.id ?? null;
+  const missing = checks.filter((c) => !c.done && c.id !== "boceto").map((c) => c.label.toLowerCase());
+  const byHand = readyByHand(p);
+  const setByHand = (on: boolean) => onSave({ details: { ...p.details, ready_by_hand: on } });
   const verdict = reviewVerdict(p.review);
   const summary: Record<string, string> = {
     boceto: hasBoceto(p) ? (bocetoOptions(p).length > 1 ? `${bocetoOptions(p).length} opciones` : "Hecho") : "Falta hacerlo",
@@ -541,6 +544,20 @@ function Delivery({ p, onRun, onSave }: {
           </li>
         ))}
       </ol>
+      {exists && missing.length > 0 && !byHand && (
+        <div className="row-gap">
+          <button className="btn small-btn" onClick={() => {
+            if (confirm(`¿Pasar ${p.name} a «Lista para entregar» sin ${missing.join(" ni ")}? Podés generarlos después igual.`)) void setByHand(true);
+          }}>Pasar a Lista para entregar</button>
+          <small className="muted">Sin esperar {missing.join(" ni ")}.</small>
+        </div>
+      )}
+      {byHand && missing.length > 0 && (
+        <div className="row-gap">
+          <small className="muted">Pasada a mano a Lista para entregar, sin {missing.join(" ni ")}.</small>
+          <button className="btn small-btn" onClick={() => void setByHand(false)}>Volver a Preparar entrega</button>
+        </div>
+      )}
     </section>
   );
 }

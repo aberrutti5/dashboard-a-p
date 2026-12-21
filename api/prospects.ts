@@ -120,6 +120,7 @@ function details(v: unknown): Record<string, unknown> {
     type: str(d.type, 80, "Tipo"),
     script: str(d.script, 15000, "Guion"),
     location: latLng(d.location),
+    ...(d.ready_by_hand === true ? { ready_by_hand: true } : {}),
   };
 }
 

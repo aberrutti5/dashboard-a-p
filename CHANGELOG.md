@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.38 — 21/12/2026
+
+- Prospectos: «Pasar a Lista para entregar» desde Preparar entrega cuando ya hay boceto, sin esperar la revisión ni el guion. Se puede deshacer con «Volver a Preparar entrega».
+
 ## 1.37 — 21/12/2026
 
 - Selector de IA en todos los pedidos (generar, nueva versión, lote, revisión, guion y ruta): ChatGPT Codex o Claude Code, con modelo y razonamiento cuando el equipo los informa. Cada uno elige su predeterminada en Ajustes y puede cambiarla solo para un pedido.

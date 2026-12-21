@@ -227,6 +227,8 @@ export type ProspectDetails = {
   type?: string;
   /** Guion propio para ir en persona (si está vacío se arma uno con sus datos). */
   script?: string;
+  /** Pasada a «Lista para entregar» a mano, sin esperar la revisión ni el guion (necesita boceto). */
+  ready_by_hand?: boolean;
   /** Dónde está (lo completa la ruta de la fase 2: link de Maps, OpenStreetMap o a mano). */
   location?: { lat: number; lng: number; by?: "maps" | "direccion" | "zona" | "mano"; for?: string };
 };
