@@ -2,7 +2,23 @@ import {createContext,useContext,type ReactNode,useCallback,useEffect,useRef,use
 import {useApi} from "../api";
 import {personName} from "../types";
 import {DEMO} from "../config";
-type Job={published?:string;stars?:string;beat?:string;at_reset?:boolean;id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
+type Usage=Partial<Record<string,number>>
+function Consumption({usage={},before,after}:{usage?:Usage;before?:number;after?:number}){
+ function row(key:string,label:string){
+  const start=usage[key+"Start"]??(key==="five"?before:undefined)
+  const end=usage[key+"End"]??(key==="five"?after:undefined)
+  const reset=usage[key+"Reset"],next=usage[key+"Next"]
+  const crossed=reset!=null&&((next!=null&&next!==reset)||(usage.ended!=null&&reset<=usage.ended))
+  const result=start==null||end==null?"Sin datos":crossed||end>start?"Medición incompleta":(start-end)+"%"
+  return <div><small>{label}</small><strong>{result}</strong>
+   {start!=null&&end!=null&&<small>Disponible · {start}% → {end}%</small>}</div>
+ }
+ return <section><strong>Consumo estimado de Codex</strong>
+  <div className="om-stats">{row("five","Límite de 5 horas")}{row("week","Límite semanal")}</div>
+  <p className="small muted">Incluye otra actividad de la cuenta. El redondeo puede mostrar 0%. Si la cuota se reinicia, la medición queda incompleta.</p>
+ </section>
+}
+type Job={hidden?:boolean;usage?:Usage;published?:string;stars?:string;beat?:string;at_reset?:boolean;id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
 type State={devices?:{next_reset?:string;id:string;seen:string|null;online:boolean;active:boolean}[];active?:boolean;online:boolean;seen:string|null;jobs:Job[]}
 const labels:Record<string,string>={approval:"Por aprobar",queued:"Pendientes",running:"En ejecución",done:"Completados",error:"Errores",cancelled:"Cancelados"}
 const action=(a:string)=>a==="Ruta"?"Generar ruta":a==="Guion"?"Guion de venta":a+" boceto"
@@ -15,7 +31,7 @@ function useQueue(user:string){
  const [notice,notify]=useState("")
  const [offline,fail]=useState(false)
  const [filter,select]=useState("")
- const [limit,more]=useState(12)
+ const [expanded,expand]=useState(false)
  const last=useRef(0)
  const previous=useRef<Job[]|null>(null)
  const post=useCallback(<T,>(body:Record<string,unknown>)=>api<T>("me",{method:"POST",body}),[api])
@@ -72,7 +88,13 @@ function useQueue(user:string){
  }
  const jobs=data.jobs
  const queued=jobs.filter(j=>j.state==="queued").sort((a,b)=>a.ticket-b.ticket)
- const rows=jobs.filter(j=>!filter||filter===j.state).sort((a,b)=>Number(b.busy)-Number(a.busy)||(a.busy?a.ticket-b.ticket:b.ticket-a.ticket))
+ const activeJobs=jobs.filter(j=>j.busy).sort((a,b)=>a.ticket-b.ticket)
+ const history=jobs.filter(j=>!j.busy&&!j.hidden).sort((a,b)=>Date.parse(b.finished||b.created)-Date.parse(a.finished||a.created)||b.ticket-a.ticket)
+ const rows=history.filter(j=>!filter||filter===j.state)
+ function archive(job?:Job){
+  if(!confirm((job?"¿Quitar el trabajo #"+job.ticket:"¿Quitar los "+history.length+" trabajos finalizados")+" de tu historial? Se conservarán los resultados y las estadísticas."))return
+  void submit({op:"archive",tickets:(job?[job]:history).map(j=>j.ticket)})
+ }
  const panel=enabled&&<>
   <style>{`
 .onda-monitor{flex:1 0 100%;min-width:0;max-width:100%;font-size:.88rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -105,9 +127,6 @@ function useQueue(user:string){
    <summary><strong>Trabajos</strong> <span className={data.online&&!offline?"machine-on":"muted"}>{offline?"Sin conexión al servidor":!previous.current?"Consultando…":data.online?data.devices?.filter(d=>d.online).map(d=>d.id==="tower"?"Torre conectada":"Laptop conectada").join(" · ")||"PC conectada":"Sin equipos conectados"}</span>
     <span className="muted small">{jobs.filter(j=>j.busy).length} activos · {jobs.filter(j=>j.state==="approval").length} por aprobar</span></summary>
    <div className="row-gap">
-    {Object.entries({"":"Todos",...labels}).map(([key,label])=><button key={key} className={"btn small-btn "+(key===filter?"primary":"")} onClick={()=>{select(key);more(12)}}>{label} · {key?jobs.filter(j=>j.state===key).length:jobs.length}</button>)}
-   </div>
-   <div className="row-gap">
     {["tower","laptop"].map(id=>{
       const d=data.devices?.find(x=>x.id===id)
       return <small key={id} className={d?.online&&!offline?"machine-on":"muted"}>
@@ -125,8 +144,14 @@ function useQueue(user:string){
     }}>{data.devices?.some(d=>d.id==="laptop")?"Desvincular laptop":"Vincular laptop"}</button>}
    </div>
    <Alerts/>
-   {!rows.length&&<p className="muted">Sin trabajos en esta vista.</p>}
-   {rows.slice(0,limit).map(j=><article key={j.ticket}>
+   {[activeJobs,expanded?rows:rows.slice(0,5)].map((group,index)=><section key={index}>
+    {index===0?<h4>Activos · {activeJobs.length}</h4>:<>
+     <div className="row-gap"><h4>{expanded?"Historial completo":"Historial reciente"}</h4>
+      {history.length>0&&<button className="btn small-btn" disabled={pending} onClick={()=>archive()}>Limpiar historial</button>}</div>
+     <div className="row-gap">{["","done","error","cancelled"].map(key=><button key={key} className={"btn small-btn "+(key===filter?"primary":"")} onClick={()=>{select(key);expand(false)}}>{labels[key]||"Todos"} · {key?history.filter(j=>j.state===key).length:history.length}</button>)}</div>
+    </>}
+    {!group.length&&<p className="muted">{index?"Sin trabajos en esta vista.":"Sin trabajos activos."}</p>}
+    {group.map(j=><article key={j.ticket}>
     <div><strong>{j.name} · {action(j.action)}</strong>
     <div className="small muted">#{j.ticket} · {personName(j.requester)} · {date(j.created)}{j.finished&&" → "+date(j.finished)}{j.previous&&" · Reintento de #"+j.previous}</div>
     {j.notes && <p className="small" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>Aclaraciones · {j.notes}</p>}</div>
@@ -136,9 +161,12 @@ function useQueue(user:string){
      {j.busy&&!j.locked&&(user==="pancho"||user===j.requester)&&<button className="btn small-btn" disabled={pending} onClick={()=>submit({op:"cancel",ticket:j.ticket})}>Cancelar</button>}
      {(j.action!=="Ruta"||user===j.requester)&&["error","cancelled"].includes(j.state)&&!jobs.some(x=>x.previous===j.ticket||x.id===j.id&&x.busy)&&<button className="btn small-btn" disabled={pending} onClick={()=>{if(!isPage(j)||confirm("Se comprobará si hay una publicación pendiente recuperable. Si no existe, el pedido se repetirá y puede consumir cuota. ¿Continuar?"))void submit({op:"retry",ticket:j.ticket})}}>{j.locked&&isPage(j)?"Recuperar o reintentar":"Reintentar"}</button>}
     </div>
+    {!j.busy&&<button className="btn small-btn" disabled={pending} onClick={()=>archive(j)}>Quitar del historial</button>}
+    {!isPage(j)&&!j.busy&&<div className="onda-monitor"><details><summary>Ver detalles</summary><Consumption usage={j.usage}/></details></div>}
     {isPage(j)&&<Monitor job={j} jobs={jobs} user={user} next={Math.max(0,...(data.devices||[]).filter(d=>d.online).map(d=>Number(d.next_reset)||0))*1000} first={queued.find(q=>q.at_reset)?.ticket===j.ticket}/>}
    </article>)}
-   {limit<rows.length&&<button className="btn" onClick={()=>more(limit+25)}>Ver más</button>}
+   </section>)}
+   {rows.length>5&&<button className="btn" onClick={()=>expand(!expanded)}>{expanded?"Mostrar últimos cinco":"Ver historial completo"}</button>}
   </details>
  </>
  const alert=notice&&<div className="job-note" role="status">{notice}<button className="link" onClick={()=>notify("")}>Cerrar</button></div>
@@ -238,8 +266,9 @@ function Monitor({job:j,jobs,next,first,user}:{job:Job;jobs:Job[];next:number;fi
   {running&&<div className="om-line"><strong>{current.join(" · ")||j.stage}</strong><span>{a.total}</span></div>}
   {running&&<small className={lag>45000?"danger":"muted"}>{lag>45000?"Señal demorada. Posible desconexión":"Señal del ejecutor"} {j.beat&&clock(Date.parse(j.beat))}{a.last&&" · Último evento "+clock(a.last.at)}{report.received&&" · Recibido "+clock(Date.parse(report.received))}</small>}
   <details onToggle={e=>toggle(e.currentTarget.open)}>
-   <summary>{j.busy?"Seguimiento":"Detalles e historial"}{j.stars?" · "+"★".repeat(Number(j.stars)):""}</summary>
+   <summary>{j.busy?"Seguimiento":"Ver detalles"}{j.stars?" · "+"★".repeat(Number(j.stars)):""}</summary>
    {open&&<>
+    {!j.busy&&<Consumption usage={j.usage} before={before} after={after}/>}
     {error&&<p role="status" className="danger">{error}</p>}
     {url&&<a href={url} target="_blank" rel="noreferrer">Abrir boceto publicado ↗</a>}
     {!a.first?<p className="muted">{!ready?"Consultando…":j.busy?"Sin eventos todavía.":"Sin registro detallado para este trabajo."}</p>:<>
@@ -261,7 +290,6 @@ function Monitor({job:j,jobs,next,first,user}:{job:Job;jobs:Job[];next:number;fi
       <div className="om-table"><table><thead><tr><th>Etapa</th><th>Entrada</th><th>Salida</th><th>Caché</th></tr></thead><tbody>
       {[...a.timing,{label:"Total registrado",rows:es}].filter(t=>sum(t.rows,"input")!=null).map(t=><tr key={t.label}><td>{t.label}</td><td>{num(sum(t.rows,"input"))}</td><td>{num(sum(t.rows,"output"))}</td><td>{num(sum(t.rows,"cached"))}</td></tr>)}
       </tbody></table></div><small>La caché está incluida en la entrada. Solo se suman mediciones disponibles.</small>
-      {before!=null&&after!=null&&<p>Cuota de 5 h disponible · {before}% → {after}% (incluye otra actividad de la cuenta)</p>}
      </details>
     </>}
     {versions.length>0&&<details><summary>Comparar versiones</summary><select value={compare} onChange={e=>pick(Number(e.target.value))}><option value={0}>Elegí una versión</option>{versions.map(v=><option key={v.ticket} value={v.ticket}>#{v.ticket} · {date(v.created)}</option>)}</select>
