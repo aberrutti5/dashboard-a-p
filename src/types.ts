@@ -229,6 +229,8 @@ export type ProspectDetails = {
   script?: string;
   /** Pasada a «Lista para entregar» a mano, sin esperar la revisión ni el guion (necesita boceto). */
   ready_by_hand?: boolean;
+  /** Barra «Conocenos» y cierre de Onda estudio en el boceto (apagados por defecto, para visitas en persona). */
+  conocenos?: boolean;
   /** Dónde está (lo completa la ruta de la fase 2: link de Maps, OpenStreetMap o a mano). */
   location?: { lat: number; lng: number; by?: "maps" | "direccion" | "zona" | "mano"; for?: string };
 };

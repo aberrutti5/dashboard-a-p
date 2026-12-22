@@ -842,3 +842,7 @@ dialog.project-dialog { height: auto; border: 0; border-radius: 16px; margin: au
 .ai-tag b[data-ai="claude"] { color: #c15f3c; }
 .ai-tag b[data-ai="codex"] { color: #2363c3; }
 @media (max-width: 420px) { .ai-model { grid-template-columns: 1fr; } }
+
+/* Toggle «Barra y cierre» en el check Boceto de Prospectos. */
+.conocenos-toggle{display:flex;align-items:center;gap:9px;margin-top:10px;cursor:pointer;font-size:.92rem}
+.conocenos-toggle input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--accent)}
