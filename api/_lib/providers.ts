@@ -28,7 +28,7 @@ export function provider(value:unknown,fallback?:ProviderId):Provider{
 
 // Lo que el ejecutor declara que su equipo puede usar. Solo se guardan ids cortos y conocidos.
 export type Caps={models:{id:string;label:string;efforts:string[]}[];defaults:Record<string,{model:string;effort:string}>};
-const EFFORTS=["minimal","low","medium","high","xhigh","max"];
+const EFFORTS=["minimal","low","medium","high","xhigh","max","ultra","persistent"];
 const word=(s:unknown,n=40)=>typeof s==="string"&&/^[\w.\- ]{1,40}$/.test(s)?s.slice(0,n):"";
 export function cleanCaps(raw:unknown):Caps|null{
  if(!raw||typeof raw!=="object")return null;
@@ -56,3 +56,15 @@ export function pickModel(caps:Caps[],model:unknown,effort:unknown):{model:strin
  if(!m.efforts.includes(String(effort)))throw new HttpError(400,"Ese nivel de razonamiento no está disponible");
  return {model:m.id,effort:String(effort)};
 }
+
+// Catálogo de la torre hasta que el primer ejecutor Codex anuncie sus opciones.
+const ids=["gpt-6.3-astra","gpt-6.2-astra","gpt-6.2-sol","gpt-6.1-terra","gpt-6.1-sol","gpt-6-astra","gpt-6-sol","gpt-6-luna","gpt-5.6-luna"];
+const models=ids.map(id=>({
+ id,label:id.replace(/^gpt-/, "GPT-").replace(/-([a-z])/,(_,c)=>" "+c.toUpperCase()),
+ efforts:["low","medium","high","xhigh","max",...id.endsWith("-luna")?[]:["ultra"],...id==="gpt-6.3-astra"?["persistent"]:[]]
+}));
+export const initialCodex:Caps={models,defaults:Object.fromEntries(
+ ["Generar","Regenerar","Revisar","Guion","Ruta"].map(action=>[action,{
+  model:"gpt-6.3-astra",effort:["Generar","Regenerar"].includes(action)?"xhigh":"medium"
+ }])
+)};

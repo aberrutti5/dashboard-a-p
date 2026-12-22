@@ -4,7 +4,7 @@ import type {VercelRequest,VercelResponse} from "@vercel/node";
 import {bearer,requireMember,usesInitialPassword} from "./auth.js";
 import {query} from "./db.js";
 import {body,HttpError,intId,oneOf,str} from "./http.js";
-import {cleanCaps,DEFAULT_PROVIDER,LINKABLE,pickModel,provider,PROVIDER_IDS,PROVIDERS,type Caps,type Provider,type ProviderId} from "./providers.js";
+import {initialCodex,cleanCaps,DEFAULT_PROVIDER,LINKABLE,pickModel,provider,PROVIDER_IDS,PROVIDERS,type Caps,type Provider,type ProviderId} from "./providers.js";
 
 const device="7db9b51ef62313e994c7a1a77e6bfc5b07d1ddfbc8a808ffb1f793a8cce2aa12";
 const actions=["Generar","Regenerar","Revisar","Guion"] as const;
@@ -20,7 +20,8 @@ async function prefsOf(user:string){
  return {...prefs,provider:typeof prefs.provider==="string"&&prefs.provider in PROVIDERS?prefs.provider:DEFAULT_PROVIDER[user]??"codex"} as Record<string,unknown>&{provider:ProviderId};
 }
 async function capsOf(p:ProviderId){
- return (await query<{caps:Caps|null}>("select caps from studio_devices where provider=$1 and caps is not null",[p])).flatMap(r=>r.caps?[r.caps]:[]);
+ const reported=(await query<{caps:Caps|null}>("select caps from studio_devices where provider=$1 and caps is not null",[p])).flatMap(r=>r.caps?[r.caps]:[]);
+ return p==="codex"&&!reported.length?[initialCodex]:reported;
 }
 // Proveedor, modelo y razonamiento elegidos para un pedido nuevo (o los del predeterminado de la persona).
 async function choice(user:string,b:Record<string,unknown>){
@@ -113,6 +114,10 @@ async function machine(b:Record<string,unknown>,pc:string){
   }
   const [row]=await query(`with candidate as (
     select ticket from studio_jobs where state='queued' and provider=$7
+    and ($7<>'codex' or model is null or
+      ($8::jsonb is null and model='gpt-6.3-astra' and (effort is null or effort=case when action in ('Generar','Regenerar') then 'xhigh' else 'medium' end))
+      or exists(select 1 from jsonb_array_elements($8::jsonb) m where m->>'id'=studio_jobs.model
+        and (studio_jobs.effort is null or (m->'efforts') ? studio_jobs.effort)))
     and not exists(select 1 from studio_devices d where d.provider=$7 and d.id<>$6 and d.priority<(select priority from studio_devices where id=$6)
       and d.seen>now()-case when d.active then interval '35 seconds' else interval '150 seconds' end)
     and (action not in ('Generar','Regenerar') or route_input->>'schedule' is distinct from 'reset' or (
@@ -127,7 +132,7 @@ async function machine(b:Record<string,unknown>,pc:string){
     from candidate c where j.ticket=c.ticket and j.state='queued' returning j.*
   ), pulse as (
     update studio_devices set seen=now(), active=exists(select 1 from claim) where id=$6 returning active
-  ) select ticket,previous,exists(select 1 from studio_jobs prior where prior.ticket=claim.previous and prior.stage like 'Borrador guardado.%') as has_draft,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,provider,model,effort,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true,reset,pc,prov]);
+  ) select ticket,previous,exists(select 1 from studio_jobs prior where prior.ticket=claim.previous and prior.stage like 'Borrador guardado.%') as has_draft,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,provider,model,effort,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true,reset,pc,prov,caps?JSON.stringify(caps.models):null]);
   return {job:row?.ticket?row:null,retry:!!row?.active&&!row?.ticket};
  }
  const key=[intId(b.ticket),str(b.lease,64,"Ejecución")];
@@ -374,6 +379,7 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  if(b.op!=="status")throw new HttpError(400,"Operación inválida");
  await query(expire);
  const devices=await query("select id,provider,owner,label,priority,caps,seen,active,next_reset,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by provider,priority,seen desc nulls last");
+ if(!devices.some(d=>d.provider==="codex"&&d.caps))for(const d of devices)if(d.provider==="codex")d.caps=initialCodex;
  const rows=await query(`select ticket,prospect as id,name,action,provider,model,effort,device,route_result->'usage' as usage,coalesce(route_result ? ('hidden_'||$2::text),false) as hidden,(action in ('Generar','Regenerar') and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,beat,
  case when action in ('Generar','Regenerar') then route_result->>'url' end as published,
  case when action in ('Generar','Regenerar') then route_result->'rating'->>'stars' end as stars,state in ${active} as busy
