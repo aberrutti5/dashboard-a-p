@@ -820,6 +820,24 @@ function AfterContact({ p, templates, onSave, step }: { p: Prospect; templates: 
 }
 
 /** ⚙: todos los datos del negocio para editar, el link del boceto, descartar y borrar. */
+function GoogleRating({ p, onSave }: { p: Prospect; onSave: Save }) {
+  const [rating, setRating] = useState(String(p.rating ?? ""));
+  const [reviews, setReviews] = useState(String(p.reviews ?? ""));
+  const [busy, setBusy] = useState(false);
+  const changed = rating !== String(p.rating ?? "") || reviews !== String(p.reviews ?? "");
+  return (
+    <>
+      <label>Estrellas de Google<input inputMode="decimal" value={rating} onChange={e => setRating(e.target.value)} /></label>
+      <label>Cantidad de reseñas<input inputMode="numeric" value={reviews} onChange={e => setReviews(e.target.value)} /></label>
+      <button type="button" className="btn" disabled={!changed || busy} onClick={async () => {
+        setBusy(true);
+        try { await onSave({ rating: rating.trim(), reviews: reviews.trim() }); }
+        finally { setBusy(false); }
+      }}>Guardar valoración</button>
+    </>
+  );
+}
+
 function Settings({ p, onSave, onDelete }: { p: Prospect; onSave: Save; onDelete: () => void }) {
   const { team } = useMe();
   return (
@@ -830,6 +848,7 @@ function Settings({ p, onSave, onDelete }: { p: Prospect; onSave: Save; onDelete
         <Field label="Email" value={p.email} onSave={(v) => onSave({ email: v })} />
         <Field label="Rubro" suggestions="prospect-trades" hint={"Categoría: " + prospectTrade(p)} value={p.category} onSave={(v) => onSave({ category: v })} />
         <Field label="Zona" value={p.zone} onSave={(v) => onSave({ zone: v })} />
+        <GoogleRating key={p.id} p={p} onSave={onSave} />
         <Field label="Dirección" value={p.address} onSave={(v) => onSave({ address: v })} />
         <label>Web
           <select value={p.web_status} onChange={(e) => onSave({ web_status: e.target.value })}>
@@ -896,7 +915,7 @@ function Field({ label, value, onSave, suggestions, multiline, rows = 2, hint }:
 
 function AddProspect({ onCreated }: { onCreated: (p: Prospect) => void }) {
   const api = useApi();
-  const empty = { name: "", category: "", zone: "", phone: "", instagram: "", channel: "en_persona" as Channel, web_status: "sin_web" as WebStatus, angle: "", maps_url: "" };
+  const empty = { name: "", category: "", zone: "", phone: "", instagram: "", channel: "en_persona" as Channel, web_status: "sin_web" as WebStatus, angle: "", rating: "", reviews: "", maps_url: "" };
   const [f, setF] = useState(empty);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -931,6 +950,8 @@ function AddProspect({ onCreated }: { onCreated: (p: Prospect) => void }) {
         <label>Web
           <select value={f.web_status} onChange={set("web_status")}>{WEB_STATUS.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}</select>
         </label>
+        <label>Estrellas de Google<input inputMode="decimal" value={f.rating} onChange={set("rating")} /></label>
+        <label>Cantidad de reseñas<input inputMode="numeric" value={f.reviews} onChange={set("reviews")} /></label>
         <label>Link de Google Maps<input value={f.maps_url} onChange={set("maps_url")} /></label>
       </div>
       <label>Ángulo: qué le falta, en una frase
