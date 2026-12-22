@@ -121,6 +121,7 @@ function details(v: unknown): Record<string, unknown> {
     script: str(d.script, 15000, "Guion"),
     location: latLng(d.location),
     ...(d.ready_by_hand === true ? { ready_by_hand: true } : {}),
+    ...(d.conocenos === true ? { conocenos: true } : {}),
   };
 }
 

@@ -591,6 +591,11 @@ function Delivery({ p, onRun, onSave }: {
           </button>}
         </div>
         {bocetoOptions(p).length > 1 && <BocetoOptions p={p} onSave={onSave} />}
+        {exists && <label className="conocenos-toggle">
+          <input type="checkbox" checked={!!p.details?.conocenos}
+            onChange={(e) => void onSave({ details: { ...p.details, conocenos: e.target.checked } })} />
+          <span>Barra y cierre de Onda estudio<small className="muted"> · Prendelo para mandarlo por WhatsApp. El link no cambia.</small></span>
+        </label>}
       </>
     ),
     revision: (

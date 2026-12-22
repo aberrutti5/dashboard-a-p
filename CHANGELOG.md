@@ -6,6 +6,10 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.39 — 22/12/2026
+
+- Prospectos: en el check Boceto, el toggle «Barra y cierre de Onda estudio» prende la barra Conocenos y el cuadro de quiénes somos solo en ese boceto (siguen apagados por defecto para las visitas en persona). El link `/m/<código>` es el mismo: al llevar al boceto le suma `?conocenos`. Necesita publicado el cambio de `cierre.js` del repo boceto.
+
 ## 1.38 — 21/12/2026
 
 - Prospectos: «Pasar a Lista para entregar» desde Preparar entrega cuando ya hay boceto, sin esperar la revisión ni el guion. Se puede deshacer con «Volver a Preparar entrega».

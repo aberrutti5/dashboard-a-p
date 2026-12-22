@@ -6,7 +6,7 @@ import { query } from "./_lib/db.js";
 // Con ?preview=1 (desde el dashboard) no cuenta como visita.
 
 type Review = { author?: string; rating?: number | null; text?: string; when?: string };
-type Details = { photos?: string[]; services?: string[]; hours?: string[]; reviews?: Review[]; description?: string; type?: string };
+type Details = { photos?: string[]; services?: string[]; hours?: string[]; reviews?: Review[]; description?: string; type?: string; conocenos?: boolean };
 type Row = {
   id: number; name: string; category: string; zone: string; address: string; phone: string; instagram: string;
   maps_url: string; rating: string | null; reviews: number | null; details: Details; assignee: string | null; created_by: string | null;
@@ -89,10 +89,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Cache-Control", "no-store");
   // Fase 2: tiene boceto propio (hecho a mano). El link /m/<código> lleva ahí, después de contar la visita.
   if (/^https:\/\//.test(p.boceto_url ?? "")) {
-    res.setHeader("Location", p.boceto_url);
+    res.setHeader("Location", conocenos(p.boceto_url, p.details?.conocenos === true));
     return res.status(302).send("");
   }
   res.status(200).send(render(p));
+}
+
+/** Con el toggle «Barra y cierre» prendido, el boceto lleva ?conocenos: cierre.js muestra la barra y el cuadro de Onda estudio. */
+function conocenos(url: string, on: boolean): string {
+  if (!on) return url;
+  try {
+    const u = new URL(url);
+    u.searchParams.set("conocenos", "1");
+    return u.toString();
+  } catch {
+    return url;
+  }
 }
 
 export function render(p: Row): string {
@@ -239,7 +251,7 @@ ${reviews.length ? `<section><h2>Lo que dicen nuestros clientes</h2><div class="
   </div>
 </footer>
 <!-- Cierre del estudio (quiénes somos), el mismo de los bocetos a mano: repo boceto, cierre.js. -->
-<script src="https://boceto-1d6.pages.dev/cierre.js" defer></script>
+<script src="https://boceto-1d6.pages.dev/cierre.js${p.details?.conocenos === true ? "?conocenos=1" : ""}" defer></script>
 </body>
 </html>`;
 }
