@@ -182,6 +182,20 @@ const DISCARD_REASONS = [
 
 type Save = (changes: Record<string, unknown>) => Promise<void>;
 
+const columns = { name: "Negocio", category: "Rubro", zone: "Zona", web: "Web", action: "Qué toca", score: "Puntaje" };
+type Column = keyof typeof columns;
+const columnKeys = Object.keys(columns) as Column[];
+const collator = new Intl.Collator("es-UY", { sensitivity: "base", numeric: true });
+const facet = (value?: string | null) => value?.trim().replace(/\s+/g, " ").toLocaleLowerCase("es-UY") || "";
+function optionsFor(rows: Prospect[], key: "category" | "zone") {
+  const labels = new Map<string, string>();
+  for (const p of rows) {
+    const label = p[key]?.trim() || (key === "category" ? "Sin rubro" : "Sin zona");
+    labels.set(facet(p[key]), label);
+  }
+  return [...labels].sort((a, b) => collator.compare(a[1], b[1]));
+}
+
 export default function Prospects() {
   const api = useApi();
   const prospects = useResource<Prospect[]>("prospects");
@@ -214,19 +228,43 @@ export default function Prospects() {
   const all = prospects.data ?? [];
   const today = todayYmd();
 
-  // Primero lo que toca hoy, después por puntaje.
+  const [category, setCategory] = useState("*");
+  const [zone, setZone] = useState("*");
+  const [sort, setSort] = useState<{ key: Column; desc: boolean } | null>(null);
+  const filtering = category !== "*" || zone !== "*";
+  function clearFilters() { setCategory("*"); setZone("*"); }
+  const filtered = useMemo(() => all.filter(p =>
+    (category === "*" || facet(p.category) === category) &&
+    (zone === "*" || facet(p.zone) === zone)
+  ), [all, category, zone]);
   const list = useMemo(() => {
+    const rows = filtered.filter(p => view === "descartado" ? p.status === "descartado" : phase(p) === view);
     const hot = (p: Prospect) => (["hot", "warn", "danger"].includes(nextStep(p, today).tone) ? 0 : 1);
-    return all
-      .filter((p) => (view === "descartado" ? p.status === "descartado" : phase(p) === view))
-      .sort((a, b) => hot(a) - hot(b) || score(b) - score(a));
-  }, [all, view, today]);
+    if (!sort) return rows.sort((a, b) => hot(a) - hot(b) || score(b) - score(a));
+    const value = (p: Prospect) => {
+      switch (sort.key) {
+        case "score": return score(p);
+        case "web": return WEB_STATUS.find(w => w.id === p.web_status)?.label ?? "";
+        case "action": {
+          const job = enabled && jobs.find(j => j.id === p.id);
+          return job && job.busy ? job.stage : nextStep(p, today).text;
+        }
+        default: return p[sort.key]?.trim() ?? "";
+      }
+    };
+    return rows.map(p => ({ p, key: value(p) })).sort((a, b) => {
+      if ((a.key === "") !== (b.key === "")) return a.key === "" ? 1 : -1;
+      const diff = typeof a.key === "number" && typeof b.key === "number"
+        ? a.key - b.key : collator.compare(String(a.key), String(b.key));
+      return (sort.desc ? -diff : diff) || collator.compare(a.p.name, b.p.name);
+    }).map(row => row.p);
+  }, [filtered, view, today, sort, enabled, jobs]);
   const eligible = (p:Prospect)=> p.status!=="descartado";
   const available = list.filter(eligible).map(p=>p.id);
   const selected = available.filter(id=>picked.includes(id));
   const routePicks = all.filter(p=>eligible(p) && picked.includes(p.id));
   const batch = list.filter(p=>selected.includes(p.id) && !hasBoceto(p) && !busy(p.id)).map(p=>p.id);
-  const count = (v: View) => all.filter((p) => (v === "descartado" ? p.status === "descartado" : phase(p) === v)).length;
+  const count = (v: View) => filtered.filter((p) => (v === "descartado" ? p.status === "descartado" : phase(p) === v)).length;
   const open = all.find((p) => p.id === openId) ?? null;
 
   async function save(id: number, changes: Record<string, unknown>) {
@@ -287,9 +325,21 @@ export default function Prospects() {
       )}
 
       {panel === "add" && (
-        <AddProspect onCreated={(p) => { prospects.setData((xs) => [p, ...(xs ?? [])]); setOpenId(p.id); setPanel("none"); setView("preparar"); }} />
+        <AddProspect onCreated={(p) => { prospects.setData((xs) => [p, ...(xs ?? [])]); setOpenId(p.id); setPanel("none"); clearFilters(); setView("preparar"); }} />
       )}
 
+      <div className="filters row-gap" style={{ marginBlock: 14 }}>
+        <select aria-label="Rubro" value={category} onChange={e => setCategory(e.target.value)} style={{ maxWidth: "100%" }}>
+          <option value="*">Todos los rubros</option>
+          {optionsFor(all, "category").map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+        <select aria-label="Zona" value={zone} onChange={e => setZone(e.target.value)} style={{ maxWidth: "100%" }}>
+          <option value="*">Todas las zonas</option>
+          {optionsFor(all, "zone").map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+        {filtering && <button className="link" onClick={clearFilters}>Limpiar filtros</button>}
+        {sort && <button className="link" onClick={() => setSort(null)}>Restaurar orden inicial</button>}
+      </div>
       <nav className="phases" aria-label="Fases">
         {PHASES.map((ph) => (
           <button key={ph.id} className={`phase-step ${view === ph.id ? "on" : ""}`} onClick={() => setView(ph.id)}>
@@ -299,7 +349,7 @@ export default function Prospects() {
           </button>
         ))}
       </nav>
-      {count("descartado") > 0 && (
+      {(view === "descartado" || count("descartado") > 0) && (
         <p className="small phases-extra">
           <button className="link" onClick={() => setView(view === "descartado" ? "preparar" : "descartado")}>
             {view === "descartado" ? "Volver a las fases" : `Ver descartados (${count("descartado")})`}
@@ -312,7 +362,7 @@ export default function Prospects() {
       {prospects.data && list.length === 0 && (
         <div className="card empty-state">
           <h2>No hay prospectos acá</h2>
-          <p className="muted">{!all.length ? "Agregá el primero con «Agregar»." : view === "lista" ? "Cuando un negocio tenga boceto revisado y guion de venta, o lo pases a mano desde Preparar entrega, aparece acá." : "Probá con otra fase."}</p>
+          <p className="muted">{filtering ? "No hay coincidencias en esta fase. Probá con otro rubro o zona." : !all.length ? "Agregá el primero con «Agregar»." : view === "lista" ? "Cuando un negocio tenga boceto revisado y guion de venta, o lo pases a mano desde Preparar entrega, aparece acá." : "Probá con otra fase."}</p>
         </div>
       )}
 
@@ -328,12 +378,15 @@ export default function Prospects() {
                     checked={!!available.length && selected.length === available.length}
                     onChange={e => pick([...picked.filter(id=>!available.includes(id)), ...(e.target.checked ? available : [])])} />
                 </th>}
-                <th>Negocio</th>
-                <th className="opt">Rubro · zona</th>
-                <th className="opt">Web</th>
-                <th>Qué toca</th>
-                <th className="opt">Origen</th>
-                <th className="opt" title="Cuánto vale escribirle primero (0 a 100)">Puntaje</th>
+                {columnKeys.map(key => (
+                  <th key={key} scope="col" aria-sort={sort?.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
+                    <button type="button" title={"Ordenar por " + columns[key]}
+                      style={{ background: "none", border: 0, padding: 0, font: "inherit", textTransform: "inherit", whiteSpace: "nowrap", cursor: "pointer", color: sort?.key === key ? "var(--accent)" : "inherit" }}
+                      onClick={() => setSort(prev => ({ key, desc: prev?.key === key ? !prev.desc : key === "score" }))}>
+                      {columns[key]} <span aria-hidden>{sort?.key === key ? (sort.desc ? "↓" : "↑") : "↕"}</span>
+                    </button>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -354,13 +407,13 @@ export default function Prospects() {
                       {p.rating !== null && <span className="muted small"> · ★ {Number(p.rating).toLocaleString("es-UY")}{p.reviews !== null && ` (${p.reviews})`}</span>}
                       </div>
                     </div></td>
-                    <td className="opt">{[p.category, p.zone].filter(Boolean).join(" · ")}</td>
-                    <td className="opt"><WebPill status={p.web_status} /></td>
+                    <td>{p.category?.trim() || "—"}</td>
+                    <td>{p.zone?.trim() || "—"}</td>
+                    <td><WebPill status={p.web_status} /></td>
                     <td className="next-action">
                       {job && job.busy ? <span role="status" className="small">{job.stage}</span> : phase(p) === "preparar" ? <Progress p={p} /> : <span className={`step ${step.tone}`}>{step.text}</span>}
                     </td>
-                    <td className="opt"><span className="pill" title={sourceText(p)}>{SOURCE_LABEL[p.source] ?? p.source}</span></td>
-                    <td className="opt"><span className="score" title={scoreDetail(p).reasons.map((r) => `${r.points > 0 ? "+" : ""}${r.points} ${r.text}`).join("\n")}>{score(p)}</span></td>
+                    <td><span className="score" title={scoreDetail(p).reasons.map((r) => `${r.points > 0 ? "+" : ""}${r.points} ${r.text}`).join("\n")}>{score(p)}</span></td>
                   </tr>
                 );
               })}
