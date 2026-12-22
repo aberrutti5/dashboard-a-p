@@ -25,7 +25,7 @@ function Consumption({usage:reading,before,after,provider}:{usage?:Usage|null;be
   <p className="small muted">Uso de la cuenta informado por la IA al empezar y al terminar; incluye otra actividad de la cuenta. El redondeo puede mostrar 0%. Si la cuota se reinicia, la medición queda incompleta. {!tokens&&"Tokens no disponibles para este trabajo."}</p>
  </section>
 }
-type Job={provider?:string;model?:string|null;effort?:string|null;device?:string|null;hidden?:boolean;usage?:Usage;published?:string;stars?:string;beat?:string;at_reset?:boolean;id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
+type Job={provider?:string;model?:string|null;effort?:string|null;device?:string|null;hidden?:boolean;usage?:Usage;published?:string;stars?:string;beat?:string;at_reset?:boolean;batch?:boolean;released?:boolean;id:number;ticket:number;notes?:string|null;name:string;action:string;requester:string;state:string;stage:string;created:string;finished:string|null;busy:boolean;locked:boolean;previous:number|null}
 type Device={next_reset?:string;id:string;provider?:string;owner?:string;label?:string;caps?:Caps|null;seen:string|null;online:boolean;active:boolean}
 type State={devices?:Device[];providers?:ProviderInfo[];prefs?:Prefs;linkable?:string|null;active?:boolean;online:boolean;seen:string|null;jobs:Job[]}
 const labels:Record<string,string>={approval:"Por aprobar",queued:"Pendientes",running:"En ejecución",done:"Completados",error:"Errores",cancelled:"Cancelados",paused:"Pausados"}
@@ -91,7 +91,7 @@ function useQueue(user:string){
     const ai=providerName(String(body.provider||data.prefs?.provider||""))
     const owner=data.providers?.find(p=>p.name===ai)?.owner
     notify(result.count===0?"Ya existe un trabajo activo o la ficha cambió.":result.count?
-      ai+" · "+(result.state==="approval"?"Esperando aprobación de "+personName(owner):body.atReset?"En cola de 5 h":"En cola")+" · "+result.count:"")
+      ai+" · "+(result.state==="approval"?"Esperando aprobación de "+personName(owner):body.batch?"En la próxima tanda":body.atReset?"En cola de 5 h":"En cola")+" · "+result.count:"")
     await refresh()
     return true
    }catch(e){notify(e instanceof Error?e.message:"No se pudo actualizar la cola.");return false}
@@ -99,6 +99,10 @@ function useQueue(user:string){
  }
  const jobs=data.jobs
  const queued=jobs.filter(j=>j.state==="queued").sort((a,b)=>a.ticket-b.ticket)
+ const sameProvider=(a:Job,b:Job)=>(a.provider||"codex")===(b.provider||"codex")
+ const opens=(j:Job)=>queued.find(q=>q.at_reset&&sameProvider(q,j))===j
+ const group=(j:Job)=>j.released?"active":!j.at_reset?"normal":j.batch||opens(j)?"next":"later"
+ const position=(j:Job)=>queued.filter(q=>sameProvider(q,j)&&group(q)===group(j)).indexOf(j)+1
  const activeJobs=jobs.filter(j=>j.busy).sort((a,b)=>a.ticket-b.ticket)
  const history=jobs.filter(j=>!j.busy&&!j.hidden).sort((a,b)=>Date.parse(b.finished||b.created)-Date.parse(a.finished||a.created)||b.ticket-a.ticket)
  const rows=history.filter(j=>!filter||filter===j.state)
@@ -171,7 +175,7 @@ function useQueue(user:string){
     <div className="small muted">#{j.ticket} · {personName(j.requester)} · {date(j.created)}{j.finished&&" → "+date(j.finished)}{j.previous&&" · Reintento de #"+j.previous}</div>
     <div className="small ai-tag"><b data-ai={j.provider||"codex"}>{providerName(j.provider)}</b>{j.model?" · "+(data.devices?.flatMap(d=>d.caps?.models??[]).find(m=>m.id===j.model)?.label||j.model):" · Modelo del equipo"}{j.effort&&" · "+effortName(j.effort)}{j.device&&" · "+deviceName(data.devices?.find(d=>d.id===j.device),j.device)}{j.finished&&" · "+duration(Date.parse(j.finished)-Date.parse(j.created))}</div>
     {j.notes && <p className="small" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>Aclaraciones · {j.notes}</p>}</div>
-    <span className={j.state==="error"?"danger":""}>{j.state==="queued"?"Puesto "+(queued.filter(q=>!!q.at_reset===!!j.at_reset).indexOf(j)+1)+" · ":""}{j.stage}</span>
+    <span className={j.state==="error"?"danger":""}>{j.state==="queued"?"Puesto "+(position(j))+" · ":""}{j.stage}</span>
     <div className="row-gap">
      {user===ownerOf(j)&&j.state==="approval"&&<button className="btn primary small-btn" disabled={pending} onClick={()=>submit({op:"approve",ticket:j.ticket})}>Aprobar</button>}
      {["queued","running"].includes(j.state)&&!j.locked&&(user===ownerOf(j)||user===j.requester)&&<button className="btn small-btn" disabled={pending} onClick={()=>submit({op:"pause",ticket:j.ticket})}>Pausar</button>}
@@ -180,7 +184,7 @@ function useQueue(user:string){
     </div>
     {!j.busy&&<button className="btn small-btn" disabled={pending} onClick={()=>archive(j)}>Quitar del historial</button>}
     {!isPage(j)&&!j.busy&&<div className="onda-monitor"><details><summary>Ver detalles</summary><Consumption usage={j.usage} provider={j.provider}/></details></div>}
-    {isPage(j)&&<Monitor job={j} jobs={jobs} user={user} next={Math.max(0,...(data.devices||[]).filter(d=>d.online&&(d.provider||"codex")===(j.provider||"codex")).map(d=>Number(d.next_reset)||0))*1000} first={queued.find(q=>q.at_reset&&(q.provider||"codex")===(j.provider||"codex"))?.ticket===j.ticket}/>}
+    {isPage(j)&&<Monitor job={j} jobs={jobs} user={user} next={Math.max(0,...(data.devices||[]).filter(d=>d.online&&(d.provider||"codex")===(j.provider||"codex")).map(d=>Number(d.next_reset)||0))*1000} first={opens(j)||!!j.batch}/>}
    </article>)}
    </section>)}
    {rows.length>5&&<button className="btn" onClick={()=>expand(!expanded)}>{expanded?"Mostrar últimos cinco":"Ver historial completo"}</button>}
@@ -282,7 +286,7 @@ function Monitor({job:j,jobs,next,first,user}:{job:Job;jobs:Job[];next:number;fi
  const lag=j.beat?now-Date.parse(j.beat):0
  const current=a.timing.filter(x=>x.status==="En curso").map(x=>x.label)
  return <section className="onda-monitor">
-  {waiting&&<div className="om-wait">{!first?"En cola para un reinicio posterior":!next?"Esperando confirmación del próximo reinicio":next>now?"Reinicio previsto "+clock(next)+" · faltan "+duration(next-now):"Verificando que la cuota esté al 100 %"}</div>}
+  {waiting&&<div className="om-wait">{j.batch?"Próxima tanda · ":""}{!first?"En cola para un reinicio posterior":!next?"Esperando confirmación del próximo reinicio":next>now?"Reinicio previsto "+clock(next)+" · faltan "+duration(next-now):"Verificando que la cuota esté al 100 %"}</div>}
   {running&&<div className="om-line"><strong>{current.join(" · ")||j.stage}</strong><span>{a.total}</span></div>}
   {running&&<small className={lag>45000?"danger":"muted"}>{lag>45000?"Señal demorada. Posible desconexión":"Señal del ejecutor"} {j.beat&&clock(Date.parse(j.beat))}{a.last&&" · Último evento "+clock(a.last.at)}{report.received&&" · Recibido "+clock(Date.parse(report.received))}</small>}
   <details onToggle={e=>toggle(e.currentTarget.open)}>
