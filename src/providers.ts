@@ -5,7 +5,7 @@ export const PROVIDER_OWNERS: Record<ProviderId, string> = { codex: "pancho", cl
 export const otherProvider = (id?: string | null): ProviderId => (id === "claude" ? "codex" : "claude");
 export const providerName = (id?: string | null) => PROVIDER_NAMES[(id || "codex") as ProviderId] ?? id ?? "IA";
 export const EFFORT_NAMES: Record<string, string> = {
-  minimal: "Mínimo", low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo",
+  minimal: "Mínimo", low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo", ultra: "Ultra", persistent: "Persistente",
 };
 export const effortName = (e?: string | null) => (e ? EFFORT_NAMES[e] ?? e : "");
 
