@@ -140,13 +140,13 @@ function useQueue(user:string){
 `}</style>
   <details className="card work-list" onToggle={event=>{if(event.currentTarget.open)void refresh()}}>
    <summary><strong>Trabajos</strong> <span className={data.online&&!offline?"machine-on":"muted"}>{offline?"Sin conexión al servidor":!previous.current?"Consultando…":data.online?(data.providers??[]).filter(p=>p.online).map(p=>p.name+" conectado").join(" · ")||"Equipo conectado":"Sin equipos conectados"}</span>
-    <span className="muted small">{jobs.filter(j=>j.busy).length} activos · {jobs.filter(j=>j.state==="approval").length} por aprobar</span></summary>
+    <span className="muted small">{jobs.filter(j=>j.busy).length} activos</span></summary>
    <div className="ai-devices">
     {(data.providers??[]).map(p=>{
       const ds=(data.devices??[]).filter(d=>(d.provider||"codex")===p.id)
       const queue=jobs.filter(j=>(j.provider||"codex")===p.id)
       return <div key={p.id} className="ai-device">
-       <strong>{p.name}</strong> <small className="muted">· equipo de {personName(p.owner)} · {queue.filter(j=>j.state==="running").length} en ejecución · {queue.filter(j=>j.state==="queued").length} en cola · {queue.filter(j=>j.state==="approval").length} por aprobar</small>
+       <strong>{p.name}</strong> <small className="muted">· equipo de {personName(p.owner)} · {queue.filter(j=>j.state==="running").length} en ejecución · {queue.filter(j=>j.state==="queued").length} en cola</small>
        <div className="row-gap">{ds.length?ds.map(d=><small key={d.id} className={d.online&&!offline?"machine-on":"muted"}>
         <strong>{deviceName(d,d.id)}</strong> · {offline?"Sin señal del servidor":d.online?d.active?"En ejecución":"Conectado":d.seen?"Desconectado":"Esperando conexión"}{d.seen&&" · "+date(d.seen)}
        </small>):<small className="muted">Sin equipos vinculados</small>}</div>

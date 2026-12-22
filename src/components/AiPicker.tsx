@@ -105,8 +105,8 @@ export function AiPicker({ action, value, onChange, disabled, only, me }: {
         <small className="muted">Modelo y razonamiento según la configuración del equipo de {personName(current?.owner)}.</small>
       )}
       <small className="muted">
-        {current && !current.online && "El equipo está desconectado: el pedido queda pendiente hasta que vuelva. "}
-        {current && current.owner !== me && `Usa la suscripción de ${personName(current.owner)}: queda esperando su aprobación. `}
+        {current && !current.online && "El equipo está desconectado. La cola se reanudará cuando vuelva a conectarse. "}
+        {current && current.owner !== me && `Usa la suscripción de ${personName(current.owner)}. El pedido entra en cola automáticamente. `}
         {!isDefault && !remember && <button type="button" className="link" disabled={disabled} onClick={() => void makeDefault()}>Usar siempre esta opción</button>}
         {remember && "Guardado como predeterminado."}
       </small>
