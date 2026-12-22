@@ -187,11 +187,38 @@ type Column = keyof typeof columns;
 const columnKeys = Object.keys(columns) as Column[];
 const collator = new Intl.Collator("es-UY", { sensitivity: "base", numeric: true });
 const facet = (value?: string | null) => value?.trim().replace(/\s+/g, " ").toLocaleLowerCase("es-UY") || "";
-function optionsFor(rows: Prospect[], key: "category" | "zone") {
+const trades = ["Restaurante", "Belleza y peluquería", "Salud y consultorios", "Tiendas y comercios",
+  "Servicios profesionales", "Gimnasios y bienestar", "Educación", "Servicios a domicilio", "Otro rubro"] as const;
+const food = /\b(resto|restoran|restaur\w*|gastronom\w*|pizza\w*|pizzer\w*|parrill\w*|asado\w*|bar(?:es)?|restobar|pubs?|caf[eé]\w*|bistro\w*|cervec\w*|chivit\w*|hamburg\w*|burger\w*|sushi\w*|pasta[s]?|panader\w*|pastel\w*|helad\w*|confiter\w*|rotis\w*|rostis\w*|comida\w*|aliment\w*|food\w*|catering|vianda\w*|empanada\w*|churras\w*|minuta\w*|cantina\w*|cocina|reposter\w*|marisquer\w*|tacos?|taquer\w*|bodegon\w*|sandwich\w*|bakery|grill|diner|ramen|delivery|brunch|chocolater\w*|wok|milanesa\w*|donas?|gelater\w*|pescader\w*|carnicer\w*|verduler\w*)\b/;
+function tradeFor(category: string, type?: string): string {
+  for (const raw of [category, type]) {
+    const text = facet(raw).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[_-]/g, " ");
+    if (!text) continue;
+    const exact = trades.find(label => collator.compare(label, text) === 0);
+    if (exact) return exact;
+    if (food.test(text)) return "Restaurante";
+    if (/\b(hair|beauty|nail|spa|salon de unas|depilacion|pestanas|cosmetica)\b/.test(text)) return "Belleza y peluquería";
+    if (/\b(doctor|dentist|hospital|therapist)\b/.test(text)) return "Salud y consultorios";
+    if (/\b(gym|club deportivo)\b/.test(text)) return "Gimnasios y bienestar";
+    if (/\b(school|university|liceo|universidad)\b/.test(text)) return "Educación";
+    if (/\b(store|retail|kiosco|bazar|indumentaria)\b/.test(text)) return "Tiendas y comercios";
+    if (/\b(lawyer|accountant|inmobiliaria)\b/.test(text)) return "Servicios profesionales";
+    const group = salesOffers(text).name;
+    if (group === "Gastronomía") return "Restaurante";
+    if (trades.some(label => label === group)) return group;
+  }
+  return "Otro rubro";
+}
+const prospectTrade = (p: Prospect) => tradeFor(p.category, p.details?.type);
+function tradeOptions() {
+  return trades.map(label => <option key={label} value={label}>{label}</option>);
+}
+
+function zoneOptions(rows: Prospect[]) {
   const labels = new Map<string, string>();
   for (const p of rows) {
-    const label = p[key]?.trim() || (key === "category" ? "Sin rubro" : "Sin zona");
-    labels.set(facet(p[key]), label);
+    const label = p.zone?.trim() || "Sin zona";
+    labels.set(facet(p.zone), label);
   }
   return [...labels].sort((a, b) => collator.compare(a[1], b[1]));
 }
@@ -234,7 +261,7 @@ export default function Prospects() {
   const filtering = category !== "*" || zone !== "*";
   function clearFilters() { setCategory("*"); setZone("*"); }
   const filtered = useMemo(() => all.filter(p =>
-    (category === "*" || facet(p.category) === category) &&
+    (category === "*" || prospectTrade(p) === category) &&
     (zone === "*" || facet(p.zone) === zone)
   ), [all, category, zone]);
   const list = useMemo(() => {
@@ -243,6 +270,7 @@ export default function Prospects() {
     if (!sort) return rows.sort((a, b) => hot(a) - hot(b) || score(b) - score(a));
     const value = (p: Prospect) => {
       switch (sort.key) {
+        case "category": return prospectTrade(p);
         case "score": return score(p);
         case "web": return WEB_STATUS.find(w => w.id === p.web_status)?.label ?? "";
         case "action": {
@@ -328,14 +356,15 @@ export default function Prospects() {
         <AddProspect onCreated={(p) => { prospects.setData((xs) => [p, ...(xs ?? [])]); setOpenId(p.id); setPanel("none"); clearFilters(); setView("preparar"); }} />
       )}
 
+      <datalist id="prospect-trades">{tradeOptions()}</datalist>
       <div className="filters row-gap" style={{ marginBlock: 14 }}>
         <select aria-label="Rubro" value={category} onChange={e => setCategory(e.target.value)} style={{ maxWidth: "100%" }}>
           <option value="*">Todos los rubros</option>
-          {optionsFor(all, "category").map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {tradeOptions()}
         </select>
         <select aria-label="Zona" value={zone} onChange={e => setZone(e.target.value)} style={{ maxWidth: "100%" }}>
           <option value="*">Todas las zonas</option>
-          {optionsFor(all, "zone").map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {zoneOptions(all).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
         {filtering && <button className="link" onClick={clearFilters}>Limpiar filtros</button>}
         {sort && <button className="link" onClick={() => setSort(null)}>Restaurar orden inicial</button>}
@@ -407,7 +436,7 @@ export default function Prospects() {
                       {p.rating !== null && <span className="muted small"> · ★ {Number(p.rating).toLocaleString("es-UY")}{p.reviews !== null && ` (${p.reviews})`}</span>}
                       </div>
                     </div></td>
-                    <td>{p.category?.trim() || "—"}</td>
+                    <td title={p.category}>{prospectTrade(p)}</td>
                     <td>{p.zone?.trim() || "—"}</td>
                     <td><WebPill status={p.web_status} /></td>
                     <td className="next-action">
@@ -791,7 +820,7 @@ function Settings({ p, onSave, onDelete }: { p: Prospect; onSave: Save; onDelete
         <Field label="Teléfono" value={p.phone} onSave={(v) => onSave({ phone: v })} hint={p.phone && !waNumber(p.phone) ? "Fijo o sin WhatsApp" : undefined} />
         <Field label="Instagram" value={p.instagram} onSave={(v) => onSave({ instagram: v })} />
         <Field label="Email" value={p.email} onSave={(v) => onSave({ email: v })} />
-        <Field label="Rubro" value={p.category} onSave={(v) => onSave({ category: v })} />
+        <Field label="Rubro" suggestions="prospect-trades" hint={"Categoría: " + prospectTrade(p)} value={p.category} onSave={(v) => onSave({ category: v })} />
         <Field label="Zona" value={p.zone} onSave={(v) => onSave({ zone: v })} />
         <Field label="Dirección" value={p.address} onSave={(v) => onSave({ address: v })} />
         <label>Web
@@ -841,8 +870,8 @@ function Settings({ p, onSave, onDelete }: { p: Prospect; onSave: Save; onDelete
   );
 }
 
-function Field({ label, value, onSave, multiline, rows = 2, hint }: {
-  label: string; value: string; onSave: (v: string) => Promise<void> | void; multiline?: boolean; rows?: number; hint?: string;
+function Field({ label, value, onSave, suggestions, multiline, rows = 2, hint }: {
+  label: string; value: string; onSave: (v: string) => Promise<void> | void; suggestions?: string; multiline?: boolean; rows?: number; hint?: string;
 }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
@@ -851,7 +880,7 @@ function Field({ label, value, onSave, multiline, rows = 2, hint }: {
     <label>{label}
       {multiline
         ? <textarea rows={rows} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} />
-        : <input value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />}
+        : <input list={suggestions} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />}
       {hint && <span className="small muted">{hint}</span>}
     </label>
   );
@@ -885,7 +914,9 @@ function AddProspect({ onCreated }: { onCreated: (p: Prospect) => void }) {
       <h2>Agregar prospecto</h2>
       <div className="fields">
         <label>Nombre del negocio<input required value={f.name} onChange={set("name")} /></label>
-        <label>Rubro<input value={f.category} onChange={set("category")} placeholder="Peluquería" /></label>
+        <label>Rubro<input list="prospect-trades" value={f.category} onChange={set("category")} placeholder="Elegí o escribí el rubro" />
+          {f.category.trim() && <span className="small muted">Categoría: {tradeFor(f.category)}</span>}
+        </label>
         <label>Zona<input value={f.zone} onChange={set("zone")} placeholder="Pocitos" /></label>
         <label>Teléfono<input value={f.phone} onChange={set("phone")} placeholder="098 123 456" /></label>
         <label>Instagram<input value={f.instagram} onChange={set("instagram")} placeholder="@negocio" /></label>
