@@ -53,9 +53,9 @@ let prospects: Prospect[] = [
         { author: "Sofía", rating: 5, text: "Las chicas son divinas y la atención es de primera.", when: "hace un mes" },
       ],
     } }),
-  prospect(2, { name: "Lehiner´s", phone: "094 482 455", rating: 5, reviews: 118, status: "contactado", contacted_at: iso(80), next_followup: ymd(0), mockup_views: 2, mockup_last_view: iso(3), angle: "Vi que Lehiner´s tiene 5 estrellas con más de 100 reseñas en Google, pero no tiene página web." }),
+  prospect(2, { name: "Lehiner´s", phone: "094 482 455", boceto_url: "https://example.com/lehiners", bocetos: ["https://example.com/lehiners", "https://example.com/lehiners/opcion-2/", "https://example.com/lehiners/opcion-3/"], rating: 5, reviews: 118, status: "contactado", contacted_at: iso(80), next_followup: ymd(0), mockup_views: 2, mockup_last_view: iso(3), angle: "Vi que Lehiner´s tiene 5 estrellas con más de 100 reseñas en Google, pero no tiene página web." }),
   prospect(3, { name: "KADIN Peluquería", boceto_url: "https://example.com/kadin", offers: ["Página web", "Chatbot de WhatsApp"], message_ready_at: iso(2), phone: "2706 8004", instagram: "kadinuruguay", channel: "instagram", rating: 4.7, reviews: 647, web_status: "solo_redes", angle: "Vi que KADIN tiene casi 650 reseñas en Google, y quien los busca ahí termina solo en Instagram." }),
-  prospect(4, { name: "Freak Estilistas", phone: "2624 3874", channel: "en_persona", rating: 4.8, reviews: 128, web_status: "web_rota", website: "freakestilistas.wixsite.com", status: "contactado", contacted_at: iso(200), followed_up_at: iso(100), next_followup: ymd(-1) }),
+  prospect(4, { name: "Freak Estilistas", phone: "2624 3874", boceto_url: "https://example.com/freak", channel: "en_persona", rating: 4.8, reviews: 128, web_status: "web_rota", website: "freakestilistas.wixsite.com", status: "contactado", contacted_at: iso(200), followed_up_at: iso(100), next_followup: ymd(-1) }),
   ...([
     [6, "Barbería Lagomar", "Av. Giannattasio km 20, Lagomar", -34.8312, -55.9705],
     [7, "Estética Solymar", "Av. Gral. Rivera, Solymar", -34.8236, -55.9450],

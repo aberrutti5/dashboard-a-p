@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.41 — 22/12/2026
+
+- Prospectos: en Contactado, «Mandar el boceto» muestra todas las opciones con «Ver», «Copiar link» y «WhatsApp» (abre el chat con el link escrito; si no hay celular cargado, se elige el contacto). Ahí también se elige cuál es la principal, así que en esa fase la lista deja de repetirse en el check Boceto.
+- Cada opción tiene su propio link, `/m/<código>/2`, que abre siempre esa opción, cuenta la visita y respeta la barra y el precio. `/m/<código>` sigue abriendo la principal: si se cambia, los links ya mandados abren la nueva.
+
 ## 1.40 — 22/12/2026
 
 - Prospectos: en el check Boceto, «Precio final en el cierre» (USD o pesos). Con la barra y el cierre prendidos, el cuadro de Onda estudio muestra abajo «Tu web por USD 400 · Precio final, pago único», sin cotizador. Vacío = sin precio, como antes. El link `/m/<código>` le suma `&precio=…&moneda=…`. Necesita publicado el cambio de `cierre.js` del repo boceto.

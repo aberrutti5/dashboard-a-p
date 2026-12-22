@@ -98,6 +98,9 @@ export function bocetoOptions(p: Prospect): string[] {
   return [...new Set(list)];
 }
 
+/** Link público de una opción puntual: /m/<código>/2 abre siempre la opción 2, aunque después cambie la principal. Cuenta la visita igual. */
+export const optionUrl = (p: Prospect, n: number) => `${mockupUrl(p)}/${n}`;
+
 /** "**Veredicto: Mandable con ajustes.**" → "Mandable con ajustes". */
 export const reviewVerdict = (md: string) => (md ?? "").match(/Veredicto:\s*\**\s*([^.*\n]+)/i)?.[1].trim() ?? "";
 

@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { query } from "./_lib/db.js";
 
-// Boceto público de cada prospecto: /m/<código> (ver vercel.json).
+// Boceto público de cada prospecto: /m/<código> abre la opción principal y /m/<código>/2, la opción 2 (ver vercel.json).
 // Se arma en el servidor para que WhatsApp muestre la vista previa (título y foto) al pegar el link.
 // Con ?preview=1 (desde el dashboard) no cuenta como visita.
 
@@ -13,7 +13,7 @@ type Details = {
 type Row = {
   id: number; name: string; category: string; zone: string; address: string; phone: string; instagram: string;
   maps_url: string; rating: string | null; reviews: number | null; details: Details; assignee: string | null; created_by: string | null;
-  boceto_url: string;
+  boceto_url: string; bocetos: string[] | null;
 };
 
 type Theme = {
@@ -91,11 +91,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   res.setHeader("Cache-Control", "no-store");
   // Fase 2: tiene boceto propio (hecho a mano). El link /m/<código> lleva ahí, después de contar la visita.
-  if (/^https:\/\//.test(p.boceto_url ?? "")) {
-    res.setHeader("Location", conocenos(p.boceto_url, p.details));
+  const target = optionTarget(p, req.query.opcion);
+  if (target) {
+    res.setHeader("Location", conocenos(target, p.details));
     return res.status(302).send("");
   }
   res.status(200).send(render(p));
+}
+
+/**
+ * Boceto al que lleva el link: la opción pedida (/m/<código>/2) o, si no se pide ninguna o ya no existe, la principal.
+ * La numeración es la misma que muestra Prospectos (bocetoOptions, en src/prospects.ts).
+ */
+function optionTarget(p: Row, opcion: unknown): string {
+  const isLink = (u: unknown): u is string => typeof u === "string" && /^https:\/\//.test(u);
+  const main = isLink(p.boceto_url) ? p.boceto_url : "";
+  const list = (p.bocetos ?? []).filter(isLink);
+  if (main && !list.includes(main)) list.unshift(main);
+  const n = /^\d{1,2}$/.test(String(opcion ?? "")) ? Number(opcion) : 0;
+  return main && ([...new Set(list)][n - 1] ?? main);
 }
 
 /**

@@ -10,6 +10,10 @@
       "destination": "/api/mockup?code=:code"
     },
     {
+      "source": "/m/:code/:opcion",
+      "destination": "/api/mockup?code=:code&opcion=:opcion"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

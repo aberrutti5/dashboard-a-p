@@ -11,7 +11,7 @@ import { ago, shortDate } from "../format";
 import { renderMarkdown } from "../markdown";
 import {
   bocetoOptions, buildMessage, contactMeans, deliveryChecks, goodTimeToWrite, hasBoceto, readyByHand, instagramLink, mockupUrl, nextStep,
-  PHASES, phase, reviewOk, reviewVerdict, score, scoreDetail, todayYmd, waLink, waNumber, type Phase,
+  optionUrl, PHASES, phase, reviewOk, reviewVerdict, score, scoreDetail, todayYmd, waLink, waNumber, type Phase,
 } from "../prospects";
 import {
   CHANNELS, personName, PROSPECT_STATUS, SOURCE_LABEL, WEB_STATUS,
@@ -592,7 +592,7 @@ function Delivery({ p, onRun, onSave }: {
             {exists ? "Nueva versión" : "Generar boceto"}
           </button>}
         </div>
-        {bocetoOptions(p).length > 1 && <BocetoOptions p={p} onSave={onSave} />}
+        {bocetoOptions(p).length > 1 && phase(p) !== "contactado" && <BocetoOptions p={p} onSave={onSave} />}
         {exists && <label className="conocenos-toggle">
           <input type="checkbox" checked={!!p.details?.conocenos}
             onChange={(e) => void onSave({ details: { ...p.details, conocenos: e.target.checked } })} />
@@ -830,6 +830,62 @@ function BocetoOptions({ p, onSave }: { p: Prospect; onSave: Save }) {
   );
 }
 
+/** En Contactado: mandar el link del boceto. Todas las opciones a mano para copiar o mandar, y cuál es la principal. */
+function SendLink({ p, onSave }: { p: Prospect; onSave: Save }) {
+  const options = bocetoOptions(p);
+  const many = options.length > 1;
+  const wa = waNumber(p.phone);
+  const [copied, setCopied] = useState("");
+  const [manual, setManual] = useState("");
+  const [saving, setSaving] = useState("");
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(""), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  async function copy(link: string) {
+    try { await navigator.clipboard.writeText(link); setCopied(link); setManual(""); }
+    catch { setManual(link); }
+  }
+  async function choose(url: string) {
+    setSaving(url);
+    try { await onSave({ boceto_url: url }); }
+    finally { setSaving(""); }
+  }
+
+  return (
+    <section className="send-link">
+      <h3>Mandar el boceto</h3>
+      <ul>
+        {options.map((url, i) => {
+          const main = url === p.boceto_url;
+          // La principal va con el link corto de siempre; las otras, con su número.
+          const link = main ? mockupUrl(p) : optionUrl(p, i + 1);
+          const name = many ? `Opción ${i + 1}` : "Boceto";
+          return (
+            <li key={url} className={main ? "main" : ""}>
+              {many ? (
+                <label title={main ? undefined : "Hacerla la principal"}>
+                  <input type="radio" name={`principal-${p.id}`} checked={saving ? saving === url : main} disabled={!!saving} onChange={() => void choose(url)} />
+                  <span>{name}{main && <small className="muted">Principal</small>}</span>
+                </label>
+              ) : <span className="send-name">{name}</span>}
+              <span className="send-actions">
+                <a href={`${link}?preview=1`} target="_blank" rel="noreferrer" aria-label={`Ver ${name}`}>Ver</a>
+                <button className="btn small-btn" onClick={() => void copy(link)} aria-label={`Copiar link de ${name}`}>{copied === link ? "Copiado" : "Copiar link"}</button>
+                <a className="btn small-btn" href={waLink(wa ?? "", link)} target="_blank" rel="noreferrer" aria-label={`Mandar ${name} por WhatsApp`}
+                  title={wa ? "Abre su chat con el link escrito" : "No tiene celular cargado: elegís el contacto en WhatsApp"}>WhatsApp</a>
+              </span>
+              {manual === link && <input className="send-manual" aria-label={`Link de ${name}`} readOnly autoFocus onFocus={(e) => e.target.select()} value={link} />}
+            </li>
+          );
+        })}
+      </ul>
+      {many && <p className="muted small">Si cambiás la principal, el link que ya mandaste pasa a abrir la nueva.</p>}
+    </section>
+  );
+}
+
 /** Por dónde contactarlo. Abre el chat con el mensaje escrito; el envío lo hace la persona. */
 function Contact({ p, templates, kind, ready, onSent, onSave }: {
   p: Prospect; templates: MessageTemplate[]; kind: TemplateKind; ready: boolean; onSent: () => Promise<void>; onSave: Save;
@@ -894,6 +950,7 @@ function AfterContact({ p, templates, onSave, step }: { p: Prospect; templates: 
           <button key={s.id} className={`chip ${p.status === s.id ? "on" : ""}`} onClick={() => p.status !== s.id && void onSave({ status: s.id })}>{s.label}</button>
         ))}
       </div>
+      {hasBoceto(p) && <SendLink p={p} onSave={onSave} />}
       <Notes p={p} onSave={onSave} />
       {p.review && <ReviewLine p={p} />}
       <p className="small">

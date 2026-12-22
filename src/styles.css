@@ -859,3 +859,16 @@ dialog.project-dialog { height: auto; border: 0; border-radius: 16px; margin: au
 .note-add textarea{width:100%}
 .notes-text{white-space:pre-wrap;margin:0;padding:10px 12px;border-radius:8px;background:var(--surface-2,rgba(127,127,127,.08));max-height:220px;overflow:auto}
 .note-peek{display:block;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Mandar el boceto desde Contactado: una fila por opción. */
+.send-link{display:grid;gap:8px}
+.send-link h3{margin:6px 0 0}
+.detail .send-link ul{list-style:none;margin:0;padding:0;font-size:.92rem}
+.send-link li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:8px 0;border-top:1px solid var(--line)}
+.send-link li.main label,.send-name{font-weight:600}
+.send-link label{display:flex;align-items:center;gap:9px;color:inherit;font-size:inherit;cursor:pointer}
+.send-link label small{display:block;font-weight:400}
+.send-link input[type=radio]{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--accent)}
+.send-actions{display:flex;align-items:center;gap:8px}
+.send-actions button{min-width:98px}
+.send-manual{flex-basis:100%}
