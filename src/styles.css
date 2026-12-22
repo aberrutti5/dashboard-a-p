@@ -846,3 +846,16 @@ dialog.project-dialog { height: auto; border: 0; border-radius: 16px; margin: au
 /* Toggle «Barra y cierre» en el check Boceto de Prospectos. */
 .conocenos-toggle{display:flex;align-items:center;gap:9px;margin-top:10px;cursor:pointer;font-size:.92rem}
 .conocenos-toggle input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--accent)}
+
+/* Precio final del cierre, debajo del toggle «Barra y cierre». */
+.cierre-price{display:grid;gap:6px;margin-top:10px;font-size:.92rem}
+.cierre-price select{width:auto}
+.cierre-price input{max-width:140px}
+
+/* Notas a la vista en Lista para entregar y Contactado. */
+.notes{display:grid;gap:8px}
+.notes h3{margin:6px 0 0}
+.note-add{display:grid;gap:6px;justify-items:start}
+.note-add textarea{width:100%}
+.notes-text{white-space:pre-wrap;margin:0;padding:10px 12px;border-radius:8px;background:var(--surface-2,rgba(127,127,127,.08));max-height:220px;overflow:auto}
+.note-peek{display:block;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

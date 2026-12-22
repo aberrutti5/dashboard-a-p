@@ -442,6 +442,7 @@ export default function Prospects() {
                       {p.details?.photos?.[0] ? <img className="thumb" src={p.details.photos[0]} alt="" loading="lazy" /> : <span className="thumb empty" aria-hidden>{p.name.charAt(0)}</span>}
                       <div><strong>{p.name}</strong>
                       {p.rating !== null && <span className="muted small"> · ★ {Number(p.rating).toLocaleString("es-UY")}{p.reviews !== null && ` (${p.reviews})`}</span>}
+                      {(view === "lista" || view === "contactado") && p.notes && <span className="note-peek muted small" title={p.notes}>{p.notes.split("\n")[0]}</span>}
                       </div>
                     </div></td>
                     <td title={p.category}>{prospectTrade(p)}</td>
@@ -544,6 +545,7 @@ function Detail({ onRun, p, templates, onUpdated, onSave, onClose, onDelete }: {
             ? <Delivery p={p} onRun={onRun} onSave={onSave} />
             : p.details?.script && <SalesScript p={p} />}
           {ph === "lista" && <Deliver p={p} onSent={() => onSave({ action: "contactado", channel: "en_persona" })} />}
+          {ph === "lista" && <Notes p={p} onSave={onSave} />}
         </>
       )}
     </aside>
@@ -596,6 +598,7 @@ function Delivery({ p, onRun, onSave }: {
             onChange={(e) => void onSave({ details: { ...p.details, conocenos: e.target.checked } })} />
           <span>Barra y cierre de Onda estudio<small className="muted"> · Prendelo para mandarlo por WhatsApp. El link no cambia.</small></span>
         </label>}
+        {exists && <CierrePrice p={p} onSave={onSave} />}
       </>
     ),
     revision: (
@@ -653,6 +656,83 @@ function Delivery({ p, onRun, onSave }: {
           <button className="btn small-btn" onClick={() => void setByHand(false)}>Volver a Preparar entrega</button>
         </div>
       )}
+    </section>
+  );
+}
+
+/** Precio final que muestra el cierre del boceto, al lado del botón de WhatsApp, sin cotizador. Vacío = sin precio. */
+function CierrePrice({ p, onSave }: { p: Prospect; onSave: Save }) {
+  const saved = p.details?.precio ? String(p.details.precio) : "";
+  const [value, setValue] = useState(saved);
+  const [currency, setCurrency] = useState<"USD" | "UYU">(p.details?.moneda ?? "USD");
+  useEffect(() => setValue(saved), [saved]);
+  const store = (amount: string, cur: "USD" | "UYU") => {
+    const details = { ...p.details };
+    delete details.precio;
+    delete details.moneda;
+    return onSave({ details: amount ? { ...details, precio: Number(amount), moneda: cur } : details });
+  };
+  const commit = () => {
+    const amount = value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 7);
+    setValue(amount);
+    if (amount !== saved) void store(amount, currency);
+  };
+  return (
+    <div className="cierre-price">
+      <label htmlFor={`precio-${p.id}`}>Precio final en el cierre</label>
+      <div className="row-gap">
+        <select value={currency} aria-label="Moneda" onChange={(e) => {
+          const cur = e.target.value as "USD" | "UYU";
+          setCurrency(cur);
+          if (saved) void store(saved, cur);
+        }}>
+          <option value="USD">USD</option>
+          <option value="UYU">$ (pesos)</option>
+        </select>
+        <input id={`precio-${p.id}`} inputMode="numeric" placeholder="Sin precio" value={value}
+          onChange={(e) => setValue(e.target.value)} onBlur={commit}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+      </div>
+      <small className="muted">{p.details?.conocenos
+        ? "Lo ve abajo del cuadro de Onda estudio, sin cotizar nada. Vacío = sin precio."
+        : "Se ve cuando prendés la barra y el cierre."}</small>
+    </div>
+  );
+}
+
+/** Notas del negocio a la vista (Lista para entregar y Contactado, con el seguimiento). Cada nota nueva va arriba, con fecha y quién. */
+function Notes({ p, onSave }: { p: Prospect; onSave: Save }) {
+  const { me } = useMe();
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [tooLong, setTooLong] = useState(false);
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const note = text.trim();
+    if (!note) return;
+    const notes = [`${shortDate(todayYmd())} · ${personName(me.id)}: ${note}`, p.notes].filter(Boolean).join("\n");
+    if (notes.length > 4000) { setTooLong(true); return; }
+    setTooLong(false);
+    setBusy(true);
+    try { await onSave({ notes }); setText(""); }
+    finally { setBusy(false); }
+  }
+  return (
+    <section className="notes">
+      <h3>Notas</h3>
+      <form className="note-add" onSubmit={add}>
+        <textarea rows={2} maxLength={1000} value={text} aria-label="Nota nueva" readOnly={busy}
+          placeholder="Ej.: habló con la encargada, volver a pasar el lunes."
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.currentTarget.form?.requestSubmit()} />
+        <button className="btn small-btn" disabled={busy || !text.trim()}>{busy ? "Guardando…" : "Agregar nota"}</button>
+      </form>
+      {tooLong && <p className="alert small">Las notas llegan al máximo de 4000 letras. Editalas y borrá algo viejo.</p>}
+      {editing
+        ? <Field label="Editar notas" value={p.notes} onSave={(v) => onSave({ notes: v })} multiline rows={6} />
+        : p.notes && <p className="notes-text small">{p.notes}</p>}
+      {p.notes && <p className="small"><button className="link" onClick={() => setEditing(!editing)}>{editing ? "Listo" : "Editar notas"}</button></p>}
     </section>
   );
 }
@@ -814,6 +894,7 @@ function AfterContact({ p, templates, onSave, step }: { p: Prospect; templates: 
           <button key={s.id} className={`chip ${p.status === s.id ? "on" : ""}`} onClick={() => p.status !== s.id && void onSave({ status: s.id })}>{s.label}</button>
         ))}
       </div>
+      <Notes p={p} onSave={onSave} />
       {p.review && <ReviewLine p={p} />}
       <p className="small">
         <button className="link" onClick={() => void onSave({ status: "por_contactar", next_followup: null })} title="Por si se marcó como contactado sin querer. Vuelve a la fase 1 o 2, según lo que tenga listo.">
