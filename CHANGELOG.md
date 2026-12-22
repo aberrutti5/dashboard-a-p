@@ -6,6 +6,11 @@ La versión está en `package.json` (`"version"`) y se ve en **Ajustes**, arriba
 - Algo nuevo: subir el del medio (1.0.x → 1.1.0, se muestra «1.1»).
 - Agregar una línea acá, arriba de todo, con la fecha.
 
+## 1.40 — 22/12/2026
+
+- Prospectos: en el check Boceto, «Precio final en el cierre» (USD o pesos). Con la barra y el cierre prendidos, el cuadro de Onda estudio muestra abajo «Tu web por USD 400 · Precio final, pago único», sin cotizador. Vacío = sin precio, como antes. El link `/m/<código>` le suma `&precio=…&moneda=…`. Necesita publicado el cambio de `cierre.js` del repo boceto.
+- Prospectos: Notas a la vista en Lista para entregar y en Contactado (dentro de «Qué toca», con el seguimiento). «Agregar nota» la suma arriba con fecha y quién; «Editar notas» edita todo. En esas dos fases, la primera línea de la nota se ve en la lista debajo del nombre.
+
 ## 1.39 — 22/12/2026
 
 - Prospectos: en el check Boceto, el toggle «Barra y cierre de Onda estudio» prende la barra Conocenos y el cuadro de quiénes somos solo en ese boceto (siguen apagados por defecto para las visitas en persona). El link `/m/<código>` es el mismo: al llevar al boceto le suma `?conocenos`. Necesita publicado el cambio de `cierre.js` del repo boceto.

@@ -122,7 +122,14 @@ function details(v: unknown): Record<string, unknown> {
     location: latLng(d.location),
     ...(d.ready_by_hand === true ? { ready_by_hand: true } : {}),
     ...(d.conocenos === true ? { conocenos: true } : {}),
+    ...cierrePrice(d),
   };
+}
+
+/** Precio final del cierre del boceto: un número entero y la moneda (USD por defecto). Vacío = sin precio. */
+function cierrePrice(d: Record<string, unknown>) {
+  const precio = num(d.precio, "Precio del cierre", 1, 9_999_999, true);
+  return precio === null ? {} : { precio, moneda: d.moneda === "UYU" ? "UYU" : "USD" };
 }
 
 /** Coordenadas guardadas del negocio (las completa la ruta de la fase 2). */

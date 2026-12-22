@@ -231,6 +231,9 @@ export type ProspectDetails = {
   ready_by_hand?: boolean;
   /** Barra «Conocenos» y cierre de Onda estudio en el boceto (apagados por defecto, para visitas en persona). */
   conocenos?: boolean;
+  /** Precio final que muestra el cierre del boceto, sin cotizador (necesita conocenos). Sin precio = no se muestra. */
+  precio?: number;
+  moneda?: "USD" | "UYU";
   /** Dónde está (lo completa la ruta de la fase 2: link de Maps, OpenStreetMap o a mano). */
   location?: { lat: number; lng: number; by?: "maps" | "direccion" | "zona" | "mano"; for?: string };
 };
