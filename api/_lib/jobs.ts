@@ -10,8 +10,9 @@ const device="7db9b51ef62313e994c7a1a77e6bfc5b07d1ddfbc8a808ffb1f793a8cce2aa12";
 const actions=["Generar","Regenerar","Revisar","Guion"] as const;
 const waiting=(p:Provider)=>"Esperando al 100 % de "+p.name+" · 5 h";
 const waitingApproval=(p:Provider)=>"Esperando aprobación de "+(p.owner==="pancho"?"Pancho":"Agustín");
-// Quien no es dueño del equipo pide aprobación al dueño antes de usar su suscripción.
-const initial=(user:string,p:Provider,scheduled:boolean)=>user===p.owner
+// Los dos integrantes comparten Codex y Claude. Otros proveedores conservan la aprobación.
+const initial=(user:string,p:Provider,scheduled:boolean)=>user===p.owner ||
+ (user==="pancho" && p.id==="claude") || (user==="agustin" && p.id==="codex")
  ?{state:"queued",stage:scheduled?waiting(p):"En cola"}
  :{state:"approval",stage:waitingApproval(p)+(scheduled?" · Cola de 5 h":"")};
 async function prefsOf(user:string){
@@ -29,7 +30,16 @@ async function choice(user:string,b:Record<string,unknown>){
  return {p,...pickModel(await capsOf(p.id),b.model,b.effort)};
 }
 const active="('approval','queued','running')";
-const expire=`update studio_jobs set state='error',stage='Conexión interrumpida. Verificá el resultado antes de reintentar.',finished=now()
+// Liberar una sola vez los pedidos cruzados anteriores, incluso si el equipo estaba apagado.
+const maintainQueue=`with shared_pending as (
+ update studio_jobs set state='queued',stage=case
+   when action in ('Generar','Regenerar') and route_input->>'schedule'='reset'
+   then 'Esperando al 100 % de ' || (case provider when 'codex' then 'ChatGPT Codex' else 'Claude Code' end) || ' · 5 h'
+   else 'En cola' end
+ where state='approval' and ((requester='pancho' and provider='claude') or (requester='agustin' and provider='codex'))
+ returning ticket
+)
+update studio_jobs set state='error',stage='Conexión interrumpida. Verificá el resultado antes de reintentar.',finished=now()
  where state='running' and beat < now()-interval '3 minutes'`;
 const hhmm=/^([01]\d|2[0-3]):[0-5]\d$/;
 async function routeInput(b:Record<string,unknown>){
@@ -96,7 +106,7 @@ async function machine(b:Record<string,unknown>,pc:string){
  const prov=device?.provider??"codex";
  if(b.op==="poll"){
   if(b.protocol!==2)throw new HttpError(426,"Actualizá el ejecutor");
-  await query(expire);
+  await query(maintainQueue);
   const caps=cleanCaps(b.caps);
   if(caps)await query("update studio_devices set caps=$2::jsonb where id=$1",[pc,JSON.stringify(caps)]);
   // Cada equipo solo ejecuta su proveedor. Descartar revisiones incompatibles pendientes.
@@ -395,7 +405,7 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
   return {};
  }
  if(b.op!=="status")throw new HttpError(400,"Operación inválida");
- await query(expire);
+ await query(maintainQueue);
  const devices=await query("select id,provider,owner,label,priority,caps,seen,active,next_reset,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by provider,priority,seen desc nulls last");
  if(!devices.some(d=>d.provider==="codex"&&d.caps))for(const d of devices)if(d.provider==="codex")d.caps=initialCodex;
  const rows=await query(`select ticket,prospect as id,name,action,provider,model,effort,device,route_result->'usage' as usage,coalesce(route_result ? ('hidden_'||$2::text),false) as hidden,(action in ('Generar','Regenerar') and route_input->>'schedule'='reset') as at_reset,
