@@ -112,7 +112,12 @@ async function machine(b:Record<string,unknown>,pc:string){
     const [last]=await query("select max(next_reset) as epoch from studio_devices where provider=$1",[prov]);
     if(last?.epoch)reset=Number(last.epoch)<=Date.now()/1000?Number(last.epoch):null;
   }
-  const [row]=await query(`with candidate as (
+  const [row]=await query(`with scheduled_head as (
+    select ticket from studio_jobs
+    where provider=$7 and state='queued' and action in ('Generar','Regenerar')
+      and route_input->>'schedule' in ('reset','ready')
+    order by (route_input->>'schedule'='ready') desc, ticket limit 1
+  ), candidate as (
     select ticket from studio_jobs where state='queued' and provider=$7
     and ($7<>'codex' or model is null or
       ($8::jsonb is null and model='gpt-6.3-astra' and (effort is null or effort=case when action in ('Generar','Regenerar') then 'xhigh' else 'medium' end))
@@ -120,16 +125,26 @@ async function machine(b:Record<string,unknown>,pc:string){
         and (studio_jobs.effort is null or (m->'efforts') ? studio_jobs.effort)))
     and not exists(select 1 from studio_devices d where d.provider=$7 and d.id<>$6 and d.priority<(select priority from studio_devices where id=$6)
       and d.seen>now()-case when d.active then interval '35 seconds' else interval '150 seconds' end)
-    and (action not in ('Generar','Regenerar') or route_input->>'schedule' is distinct from 'reset' or (
+    and (action not in ('Generar','Regenerar') or coalesce(route_input->>'schedule','') not in ('reset','ready') or (
+      ticket=(select ticket from scheduled_head) and (route_input->>'schedule'='ready' or (
       $5::bigint is not null and created<=to_timestamp($5::bigint)
-      and not exists(select 1 from studio_jobs used where used.action in ('Generar','Regenerar') and used.route_input->>'consumed'=($5::bigint)::text)
-    )) and (action<>'Ruta' or $4::boolean) and (action<>'Revisar' or exists(select 1 from prospects p where p.id=studio_jobs.prospect and p.boceto_url=studio_jobs.original_url and ${crossReview("studio_jobs")})) and (notes='' or $2::boolean) and (pitch_offers is null or $3::boolean) and not exists(select 1 from studio_jobs where state='running' and provider=$7)
-    order by (action in ('Generar','Regenerar') and route_input->>'schedule'='reset') desc nulls last, ticket limit 1 for update skip locked
+      and not exists(select 1 from studio_jobs used where used.provider=$7 and used.action in ('Generar','Regenerar') and used.route_input->>'consumed'=($5::bigint)::text)
+    )))) and (action<>'Ruta' or $4::boolean) and (action<>'Revisar' or exists(select 1 from prospects p where p.id=studio_jobs.prospect and p.boceto_url=studio_jobs.original_url and ${crossReview("studio_jobs")})) and (notes='' or $2::boolean) and (pitch_offers is null or $3::boolean) and not exists(select 1 from studio_jobs where state='running' and provider=$7)
+    order by (action in ('Generar','Regenerar') and route_input->>'schedule' in ('reset','ready')) desc nulls last, ticket limit 1 for update skip locked
   ), claim as (
     update studio_jobs j set state='running',stage='Preparando ficha',lease=$1,beat=now(),device=$6,
       route_input=case when j.action in ('Generar','Regenerar') and j.route_input->>'schedule'='reset'
         then j.route_input || jsonb_build_object('consumed',$5::bigint) else j.route_input end
     from candidate c where j.ticket=c.ticket and j.state='queued' returning j.*
+  ), release_batch as (
+    -- Only the first claim consumes the reset. Persist the rest in ticket order.
+    update studio_jobs follower set stage='Tanda en curso · En cola',
+      route_input=follower.route_input || jsonb_build_object('schedule','ready','batchStart',leader.ticket)
+    from claim leader
+    where leader.provider='codex' and leader.route_input->>'schedule'='reset'
+      and follower.provider=leader.provider and follower.state='queued' and follower.ticket<>leader.ticket
+      and follower.action in ('Generar','Regenerar') and follower.created<=to_timestamp($5::bigint)
+      and follower.route_input @> '{"schedule":"reset","batch":true}'::jsonb
   ), pulse as (
     update studio_devices set seen=now(), active=exists(select 1 from claim) where id=$6 returning active
   ) select ticket,previous,exists(select 1 from studio_jobs prior where prior.ticket=claim.previous and prior.stage like 'Borrador guardado.%') as has_draft,action,route_input,notes,legacy_review,original_url,pitch_offers as offers,requester,lease,prospect as id,provider,model,effort,active from pulse left join claim on true`,[randomUUID(),b.supportsNotes===true,b.supportsPitch===true,b.supportsRoute===true,reset,pc,prov,caps?JSON.stringify(caps.models):null]);
@@ -320,6 +335,7 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
   return row;
  }
  if(b.op==="enqueue"||b.op==="retry"){
+  let batch=b.batch===true;
   let atReset=b.atReset===true;
   let pitchBase=b.pitchBase;
   let ids=b.ids,action=b.action,rawNotes=b.notes,offers=b.offers;
@@ -337,7 +353,8 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
       return enqueueRoute(user,await routeInput(old.route_input as Record<string,unknown>),previous,pick);
     }
     pitchBase=(old.route_input as {pitchBase?:number}|null)?.pitchBase;
-    atReset=(old.route_input as {schedule?:string}|null)?.schedule==="reset";
+    batch=(old.route_input as {batch?:boolean}|null)?.batch===true;
+    atReset=batch || (old.route_input as {schedule?:string}|null)?.schedule==="reset";
     legacy=old.legacy_review?String(old.original_url):''; ids=[old.prospect]; action=old.action; rawNotes=old.notes; offers=old.pitch_offers;
   }
   const a=oneOf(action,actions,"Acción");
@@ -355,11 +372,12 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
     throw new HttpError(400,"Precio de guion inválido");
   const scheduled=(a==="Generar" || a==="Regenerar") && atReset;
   const {p:ai,model,effort}=pick!;
+  batch=scheduled && ai.id==="codex" && batch;
   const start=initial(user,ai,scheduled);
   const inserted=await query(`insert into studio_jobs(prospect,name,requester,action,state,stage,previous,original_url,original_script,notes,pitch_offers,legacy_review,route_input,provider,model,effort)
    select id,name,$2,$3,$4,$5,$6,boceto_url,details->>'script',$7,$8::jsonb,($3='Revisar' and $9<>'' and boceto_url=$9 and boceto_engines->>boceto_url is null),$10::jsonb,$11,$12,$13 from prospects where id=any($1::int[]) and status<>'descartado'
    and ($3<>'Revisar' or boceto_engines->>boceto_url<>$11 or (boceto_engines->>boceto_url is null and $9=boceto_url and $9<>'')) and ($3='Guion' or ($3='Generar')=(boceto_url='')) order by array_position($1::int[],id)
-   on conflict do nothing returning ticket`,[ids.map(id=>intId(id)),user,a,start.state,start.stage,previous,notes,choices,legacy,scheduled?JSON.stringify({schedule:"reset"}):pitchBase!=null?JSON.stringify({pitchBase}):null,ai.id,model,effort]);
+   on conflict do nothing returning ticket`,[ids.map(id=>intId(id)),user,a,start.state,start.stage,previous,notes,choices,legacy,scheduled?JSON.stringify({schedule:"reset",...(batch?{batch:true}:{})}):pitchBase!=null?JSON.stringify({pitchBase}):null,ai.id,model,effort]);
   if(a==="Revisar" && !inserted.length)throw new HttpError(409,"Revisá la versión, la IA de origen y los trabajos activos.");
   return {count:inserted.length,state:start.state};
  }
@@ -380,7 +398,8 @@ export async function jobs(req:VercelRequest,res:VercelResponse){
  await query(expire);
  const devices=await query("select id,provider,owner,label,priority,caps,seen,active,next_reset,seen>now()-case when active then interval '35 seconds' else interval '150 seconds' end as online from studio_devices order by provider,priority,seen desc nulls last");
  if(!devices.some(d=>d.provider==="codex"&&d.caps))for(const d of devices)if(d.provider==="codex")d.caps=initialCodex;
- const rows=await query(`select ticket,prospect as id,name,action,provider,model,effort,device,route_result->'usage' as usage,coalesce(route_result ? ('hidden_'||$2::text),false) as hidden,(action in ('Generar','Regenerar') and route_input->>'schedule'='reset') as at_reset,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,beat,
+ const rows=await query(`select ticket,prospect as id,name,action,provider,model,effort,device,route_result->'usage' as usage,coalesce(route_result ? ('hidden_'||$2::text),false) as hidden,(action in ('Generar','Regenerar') and route_input->>'schedule'='reset') as at_reset,
+   route_input->>'batch'='true' as batch,route_input->>'schedule'='ready' as released,case when state='approval' then concat_ws(' · ', 'Base USD ' || (route_input->>'pitchBase'), nullif(array_to_string(array(select jsonb_array_elements_text(pitch_offers)), ', '),''),nullif(notes,'')) end as notes,requester,state,stage,created,finished,locked,previous,beat,
  case when action in ('Generar','Regenerar') then route_result->>'url' end as published,
  case when action in ('Generar','Regenerar') then route_result->'rating'->>'stars' end as stars,state in ${active} as busy
  from studio_jobs where state in ${active} or ticket<$1 order by (state in ${active}) desc,ticket desc limit 2100`,[b.before?intId(b.before):2147483647,user]);
