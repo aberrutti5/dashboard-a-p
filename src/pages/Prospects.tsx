@@ -39,7 +39,7 @@ type SketchRequest = { action: "Generar" | "Regenerar" | "Guion" | "Revisar"; p?
 function SketchDialog({ request, onClose, onGenerate }: {
   request: SketchRequest;
   onClose: () => void;
-  onGenerate: (notes: string, offers?: string[], atReset?: boolean, pitchBase?: number, ai?: AiChoice) => Promise<boolean>;
+  onGenerate: (notes: string, offers?: string[], atReset?: boolean, pitchBase?: number, ai?: AiChoice, batch?: boolean) => Promise<boolean>;
 }) {
   const { me } = useMe();
   const [ai, setAi] = useAiChoice(request.action);
@@ -51,7 +51,9 @@ function SketchDialog({ request, onClose, onGenerate }: {
   const pitch = request.action === "Guion";
   const replacing = pitch && !!request.p?.details?.script;
   const group = salesOffers(request.p?.category || "", request.p?.details?.type);
-  const [atReset, setAtReset] = useState(false);
+  const [schedule, setSchedule] = useState("normal");
+  const batch = schedule === "batch" && ai.provider === "codex";
+  const atReset = schedule === "reset" || batch;
   const regen = request.action === "Regenerar";
   const [choosing, choose] = useState(regen);
   const modes = [
@@ -83,7 +85,7 @@ function SketchDialog({ request, onClose, onGenerate }: {
     const notes = String(new FormData(e.currentTarget).get("notes") ?? "").trim();
     setSending(true);
     setFailed(false);
-    if (await onGenerate(prefix + notes, pitch ? selected : undefined, atReset, pitch ? base : undefined, ai)) onClose();
+    if (await onGenerate(prefix + notes, pitch ? selected : undefined, atReset, pitch ? base : undefined, ai, batch)) onClose();
     else {
       setSending(false);
       setFailed(true);
@@ -125,10 +127,16 @@ function SketchDialog({ request, onClose, onGenerate }: {
         <div style={{display:choosing?"none":"contents"}}>
         {regen && <div className="row"><small>{reuse.length?"Reutilizar · "+reuse.join(", "):"Investigar de cero"}</small>
           <button type="button" className="btn" disabled={sending} onClick={()=>choose(true)}>Cambiar</button></div>}
-        <AiPicker action={request.action} value={ai} onChange={setAi} disabled={sending} me={me.id} />
+        <AiPicker action={request.action} value={ai} onChange={choice => {
+          if (choice.provider !== "codex" && batch) setSchedule("reset");
+          setAi(choice);
+        }} disabled={sending} me={me.id} />
         {(request.action === "Generar" || request.action === "Regenerar") && <div className="pitch-choices">
-          <label><input type="checkbox" checked={atReset} disabled={sending} onChange={e => setAtReset(e.target.checked)} /> Esperar al 100 % de {providerName(ai.provider)}</label>
-          <small>Generar y regenerar comparten la cola. Se procesa un pedido por cada reinicio de 5 horas, en orden de llegada.</small>
+          <strong>Cuándo generar</strong>
+          <label><input type="radio" name="schedule" checked={!atReset} disabled={sending} onChange={() => setSchedule("normal")} /> Cola normal</label>
+          <label><input type="radio" name="schedule" checked={schedule === "reset"} disabled={sending} onChange={() => setSchedule("reset")} /> Esperar al 100 % de {providerName(ai.provider)} · un pedido por reinicio</label>
+          {ai.provider === "codex" && <label><input type="radio" name="schedule" checked={batch} disabled={sending} onChange={() => setSchedule("batch")} /> Unirse a la próxima tanda al 100 % de Codex</label>}
+          {ai.provider === "codex" && <small>El primer pedido en espera abre la tanda. Los que sumes a esa tanda se generan uno tras otro sin esperar otro reinicio.</small>}
         </div>}
         {pitch && <div className="pitch-choices">
           <strong>Web base · USD 250</strong>
@@ -162,7 +170,7 @@ function SketchDialog({ request, onClose, onGenerate }: {
         {failed && <p role="alert">No se pudo confirmar el pedido. Revisá Trabajos antes de reintentar.</p>}
         <div className="row-gap">
           <button type="button" className="btn" disabled={sending} onClick={onClose}>Cancelar</button>
-          <button type="submit" className="btn primary" disabled={sending}>{sending ? "Enviando…" : atReset ? "Agregar a la cola de 5 h" : title}</button>
+          <button type="submit" className="btn primary" disabled={sending}>{sending ? "Enviando…" : batch ? "Sumar a la próxima tanda" : atReset ? "Agregar a la cola de 5 h" : title}</button>
         </div>
         </div>
       </form>
@@ -337,8 +345,8 @@ export default function Prospects() {
       </header>
 
       {request && <SketchDialog request={request} onClose={() => setRequest(null)}
-        onGenerate={async (notes, offers, atReset, pitchBase, ai) => {
-          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers, atReset, pitchBase, ...ai, legacyUrl:request.action==="Revisar"?request.p?.boceto_url:undefined});
+        onGenerate={async (notes, offers, atReset, pitchBase, ai, batch) => {
+          const ok = await submit({op:"enqueue", action:request.action, ids:request.ids, notes, offers, atReset, batch, pitchBase, ...ai, legacyUrl:request.action==="Revisar"?request.p?.boceto_url:undefined});
           if (ok) pick(old => old.filter(id => !request.ids.includes(id)));
           return ok;
         }} />}
